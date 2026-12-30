@@ -2,8 +2,9 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, viewport-fit=cover">
 <title>PowerLift Pro</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 * {
   margin: 0;
@@ -955,6 +956,7 @@ body {
   background: rgba(166,255,0,0.06);
   border: 1px solid var(--border-active);
   border-radius: var(--radius-sm);
+  margin-bottom: 12px;
 }
 
 .total-sum-label {
@@ -972,6 +974,66 @@ body {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   margin-top: 2px;
+}
+
+/* DOTS Score */
+.dots-score {
+  text-align: center;
+  padding: 16px;
+  background: rgba(0,212,255,0.06);
+  border: 1px solid rgba(0,212,255,0.2);
+  border-radius: var(--radius-sm);
+  margin-bottom: 12px;
+}
+
+.dots-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.dots-value {
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--accent-blue);
+  margin-bottom: 8px;
+}
+
+.dots-level {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.dots-level.elite { color: #FFD700; }
+.dots-level.master { color: #C0C0C0; }
+.dots-level.advanced { color: var(--accent-green); }
+.dots-level.intermediate { color: var(--accent-blue); }
+.dots-level.beginner { color: var(--text-secondary); }
+
+.dots-progress {
+  height: 8px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.dots-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-blue), var(--accent-green));
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+.dots-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--text-tertiary);
 }
 
 /* Chart */
@@ -1357,6 +1419,19 @@ body {
         <div class="total-sum-label">Сумма троеборья</div>
         <div class="total-sum-value" id="totalSum">0 кг</div>
       </div>
+      <div class="dots-score">
+        <div class="dots-label">Коэффициент DOTS</div>
+        <div class="dots-value" id="dotsValue">0</div>
+        <div class="dots-level" id="dotsLevel">—</div>
+        <div class="dots-progress">
+          <div class="dots-progress-fill" id="dotsProgressFill" style="width:0%"></div>
+        </div>
+        <div class="dots-progress-labels">
+          <span>300</span>
+          <span>400</span>
+          <span>500+</span>
+        </div>
+      </div>
     </div>
 
     <!-- Chart Controls -->
@@ -1378,6 +1453,7 @@ body {
         <button class="switcher-btn" onclick="setChartExercise('Жим лёжа', this)">Жим лёжа</button>
         <button class="switcher-btn" onclick="setChartExercise('Становая тяга', this)">Становая</button>
         <button class="switcher-btn" onclick="setChartExercise('sum', this)">Сумма</button>
+        <button class="switcher-btn" onclick="setChartExercise('dots', this)">DOTS</button>
       </div>
 
       <svg class="chart-svg" id="chartSvg" viewBox="0 0 400 200" preserveAspectRatio="none"></svg>
@@ -1487,6 +1563,22 @@ body {
 </div>
 
 <script>
+// ==================== TELEGRAM WEB APP ====================
+let telegramUser = null;
+
+function initTelegram() {
+  if (window.Telegram && window.Telegram.WebApp) {
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+    
+    // Get user data
+    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      telegramUser = tg.initDataUnsafe.user;
+    }
+  }
+}
+
 // ==================== DATA STORE ====================
 let appData = {
   program: [],
@@ -1496,6 +1588,7 @@ let appData = {
   settings: { barbellWeight: 20 },
   profile: {
     name: 'Атлет',
+    gender: 'male',
     bodyWeight: 80,
     category: '',
     records: { squat: 0, bench: 0, deadlift: 0 }
@@ -1505,16 +1598,24 @@ let appData = {
 
 // ==================== INITIALIZATION ====================
 function init() {
+  initTelegram();
   loadData();
   if (appData.program.length === 0) {
     loadDefaultProgram();
   }
   if (!appData.profile) {
-    appData.profile = { name: 'Атлет', bodyWeight: 80, category: '', records: { squat: 0, bench: 0, deadlift: 0 } };
+    appData.profile = { name: 'Атлет', gender: 'male', bodyWeight: 80, category: '', records: { squat: 0, bench: 0, deadlift: 0 } };
   }
   if (!appData.manualPoints) {
     appData.manualPoints = [];
   }
+  
+  // Set name from Telegram if not set
+  if (telegramUser && (!appData.profile.name || appData.profile.name === 'Атлет')) {
+    appData.profile.name = telegramUser.first_name || 'Атлет';
+    saveData();
+  }
+  
   renderProgram();
   renderWorkoutDays();
   renderProfile();
@@ -1574,6 +1675,50 @@ function loadDefaultProgram() {
 
 function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+}
+
+// ==================== DOTS CALCULATION ====================
+function calculateDOTS(gender, bodyWeight, total) {
+  if (!bodyWeight || bodyWeight <= 0 || !total || total <= 0) return 0;
+  
+  const x = bodyWeight;
+  let A, B, C, D, E;
+  
+  if (gender === 'female') {
+    A = -0.0000010706;
+    B = 0.0005158568;
+    C = -0.1126655495;
+    D = 13.6175032;
+    E = -57.96288;
+  } else {
+    A = -0.000001093;
+    B = 0.0007391293;
+    C = -0.1918759221;
+    D = 24.0900756;
+    E = -307.75076;
+  }
+  
+  const denominator = A * Math.pow(x, 4) + B * Math.pow(x, 3) + C * Math.pow(x, 2) + D * x + E;
+  
+  if (denominator === 0) return 0;
+  
+  return (total * 500) / denominator;
+}
+
+function getDOTSLevel(dots) {
+  if (dots >= 500) return { level: 'Элита', class: 'elite' };
+  if (dots >= 450) return { level: 'Мастер спорта', class: 'master' };
+  if (dots >= 400) return { level: 'КМС', class: 'advanced' };
+  if (dots >= 350) return { level: '1 разряд', class: 'intermediate' };
+  if (dots >= 300) return { level: '2-3 разряд', class: 'beginner' };
+  return { level: 'Начинающий', class: 'beginner' };
+}
+
+function getDOTSProgress(dots) {
+  // Progress from 300 to 500
+  if (dots <= 300) return 0;
+  if (dots >= 500) return 100;
+  return ((dots - 300) / 200) * 100;
 }
 
 // ==================== NAVIGATION ====================
@@ -2294,6 +2439,18 @@ function renderProfile() {
   document.getElementById('recordDeadlift').textContent = p.records.deadlift || 0;
   const sum = (p.records.squat || 0) + (p.records.bench || 0) + (p.records.deadlift || 0);
   document.getElementById('totalSum').textContent = sum + ' кг';
+  
+  // Calculate and display DOTS
+  const dots = calculateDOTS(p.gender, p.bodyWeight, sum);
+  document.getElementById('dotsValue').textContent = Math.round(dots);
+  
+  const dotsInfo = getDOTSLevel(dots);
+  const dotsLevelEl = document.getElementById('dotsLevel');
+  dotsLevelEl.textContent = dotsInfo.level;
+  dotsLevelEl.className = 'dots-level ' + dotsInfo.class;
+  
+  const progress = getDOTSProgress(dots);
+  document.getElementById('dotsProgressFill').style.width = progress + '%';
 }
 
 function openProfileModal() {
@@ -2307,8 +2464,15 @@ function openProfileModal() {
       <input type="text" class="form-input" id="profileName" value="${p.name || ''}">
     </div>
     <div class="form-group">
+      <label class="form-label">Пол</label>
+      <div class="weight-mode-group">
+        <button class="weight-mode-btn ${p.gender === 'male' ? 'active' : ''}" onclick="setGenderUI('male', this)">Мужской</button>
+        <button class="weight-mode-btn ${p.gender === 'female' ? 'active' : ''}" onclick="setGenderUI('female', this)">Женский</button>
+      </div>
+    </div>
+    <div class="form-group">
       <label class="form-label">Собственный вес (кг)</label>
-      <input type="number" class="form-input" id="profileBodyWeight" value="${p.bodyWeight || 80}" step="0.1">
+      <input type="number" class="form-input" id="profileBodyWeight" value="${p.bodyWeight || 80}" step="0.1" oninput="previewDOTS()">
     </div>
     <div class="form-group">
       <label class="form-label">Весовая категория</label>
@@ -2318,24 +2482,50 @@ function openProfileModal() {
     <div style="font-size:14px;font-weight:600;margin-bottom:12px;">Рекорды 1ПМ</div>
     <div class="form-group">
       <label class="form-label">Присед (кг)</label>
-      <input type="number" class="form-input" id="profileSquat" value="${p.records.squat || 0}" step="2.5">
+      <input type="number" class="form-input" id="profileSquat" value="${p.records.squat || 0}" step="2.5" oninput="previewDOTS()">
     </div>
     <div class="form-group">
       <label class="form-label">Жим лёжа (кг)</label>
-      <input type="number" class="form-input" id="profileBench" value="${p.records.bench || 0}" step="2.5">
+      <input type="number" class="form-input" id="profileBench" value="${p.records.bench || 0}" step="2.5" oninput="previewDOTS()">
     </div>
     <div class="form-group">
       <label class="form-label">Становая тяга (кг)</label>
-      <input type="number" class="form-input" id="profileDeadlift" value="${p.records.deadlift || 0}" step="2.5">
+      <input type="number" class="form-input" id="profileDeadlift" value="${p.records.deadlift || 0}" step="2.5" oninput="previewDOTS()">
+    </div>
+    <div id="dotsPreview" style="text-align:center;padding:12px;background:rgba(0,212,255,0.06);border-radius:var(--radius-xs);margin-bottom:12px;">
+      <div style="font-size:12px;color:var(--text-secondary);">DOTS:</div>
+      <div style="font-size:24px;font-weight:800;color:var(--accent-blue);" id="dotsPreviewValue">0</div>
     </div>
     <button class="btn-primary" onclick="saveProfile()">Сохранить</button>
     <button class="btn-secondary" onclick="closeModal()">Отмена</button>
   `;
   openModal();
+  previewDOTS();
+}
+
+let currentGender = 'male';
+
+function setGenderUI(gender, btn) {
+  currentGender = gender;
+  document.querySelectorAll('.weight-mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  previewDOTS();
+}
+
+function previewDOTS() {
+  const bodyWeight = parseFloat(document.getElementById('profileBodyWeight').value) || 0;
+  const squat = parseFloat(document.getElementById('profileSquat').value) || 0;
+  const bench = parseFloat(document.getElementById('profileBench').value) || 0;
+  const deadlift = parseFloat(document.getElementById('profileDeadlift').value) || 0;
+  const sum = squat + bench + deadlift;
+  
+  const dots = calculateDOTS(currentGender, bodyWeight, sum);
+  document.getElementById('dotsPreviewValue').textContent = Math.round(dots);
 }
 
 function saveProfile() {
   appData.profile.name = document.getElementById('profileName').value.trim() || 'Атлет';
+  appData.profile.gender = currentGender;
   appData.profile.bodyWeight = parseFloat(document.getElementById('profileBodyWeight').value) || 80;
   appData.profile.category = document.getElementById('profileCategory').value.trim();
   appData.profile.records.squat = parseFloat(document.getElementById('profileSquat').value) || 0;
@@ -2348,7 +2538,7 @@ function saveProfile() {
 }
 
 // Chart
-let chartPeriod = 4; // months
+let chartPeriod = 4;
 let chartExercise = 'Присед со штангой';
 
 function setChartPeriod(months, btn) {
@@ -2382,8 +2572,11 @@ function getChartData() {
     appData.manualPoints.forEach(mp => {
       const mpDate = new Date(mp.date);
       if (chartExercise === 'sum') {
-        // For sum, manual point stores total
         dataPoints.push({ date: mpDate, weight: mp.weight, oneRm: mp.weight, isManual: true });
+      } else if (chartExercise === 'dots') {
+        // For DOTS, calculate from manual point
+        const dots = calculateDOTS(appData.profile.gender, appData.profile.bodyWeight, mp.weight);
+        dataPoints.push({ date: mpDate, weight: dots, oneRm: dots, isManual: true });
       } else if (mp.exercise === chartExercise) {
         const oneRm = mp.weight * (1 + (mp.reps || 1) / 30);
         dataPoints.push({ date: mpDate, weight: mp.weight, oneRm: Math.round(oneRm * 2) / 2, isManual: true });
@@ -2393,7 +2586,6 @@ function getChartData() {
   
   // Extract from history
   if (chartExercise === 'sum') {
-    // Sum of squat + bench + deadlift per session
     appData.history.forEach(h => {
       const hDate = new Date(h.date);
       if (hDate < startDate) return;
@@ -2410,7 +2602,6 @@ function getChartData() {
       
       if (squatMax > 0 || benchMax > 0 || deadliftMax > 0) {
         const total = Math.round(squatMax) + Math.round(benchMax) + Math.round(deadliftMax);
-        // Get max working weight from any of the three
         let maxWorking = 0;
         h.exercises.forEach(ex => {
           ex.sets.forEach(s => {
@@ -2418,6 +2609,30 @@ function getChartData() {
           });
         });
         dataPoints.push({ date: hDate, weight: maxWorking || total, oneRm: total, isManual: false });
+      }
+    });
+  } else if (chartExercise === 'dots') {
+    // Calculate DOTS for each session
+    appData.history.forEach(h => {
+      const hDate = new Date(h.date);
+      if (hDate < startDate) return;
+      
+      let squatMax = 0, benchMax = 0, deadliftMax = 0;
+      h.exercises.forEach(ex => {
+        ex.sets.forEach(s => {
+          const epley = s.weight * (1 + s.reps / 30);
+          if (ex.name.toLowerCase().includes('присед') && epley > squatMax) squatMax = epley;
+          if (ex.name.toLowerCase().includes('жим') && !ex.name.toLowerCase().includes('стоя') && !ex.name.toLowerCase().includes('фронт') && epley > benchMax) benchMax = epley;
+          if (ex.name.toLowerCase().includes('станов') && epley > deadliftMax) deadliftMax = epley;
+        });
+      });
+      
+      if (squatMax > 0 || benchMax > 0 || deadliftMax > 0) {
+        const total = Math.round(squatMax) + Math.round(benchMax) + Math.round(deadliftMax);
+        const dots = calculateDOTS(appData.profile.gender, appData.profile.bodyWeight, total);
+        if (dots > 0) {
+          dataPoints.push({ date: hDate, weight: dots, oneRm: dots, isManual: false });
+        }
       }
     });
   } else {
@@ -2461,12 +2676,12 @@ function renderChart() {
   const svg = document.getElementById('chartSvg');
   const data = getChartData();
   
-  // Update title
   const exNames = {
     'Присед со штангой': 'Присед',
     'Жим лёжа': 'Жим лёжа',
     'Становая тяга': 'Становая',
-    'sum': 'Сумма троеборья'
+    'sum': 'Сумма троеборья',
+    'dots': 'Коэффициент DOTS'
   };
   document.getElementById('chartTitle').textContent = exNames[chartExercise] || chartExercise;
   
@@ -2485,13 +2700,11 @@ function renderChart() {
   const chartW = W - padL - padR;
   const chartH = H - padT - padB;
   
-  // Determine range
   let allWeights = data.map(d => d.weight);
   let allOneRms = data.map(d => d.oneRm);
   let minVal = Math.min(...allWeights, ...allOneRms);
   let maxVal = Math.max(...allWeights, ...allOneRms);
   
-  // Add padding
   const range = maxVal - minVal || 10;
   minVal = Math.floor((minVal - range * 0.1) / 2.5) * 2.5;
   maxVal = Math.ceil((maxVal + range * 0.1) / 2.5) * 2.5;
@@ -2500,7 +2713,6 @@ function renderChart() {
   
   const valRange = maxVal - minVal;
   
-  // Date range
   const minDate = data[0].date.getTime();
   const maxDate = data[data.length - 1].date.getTime();
   const dateRange = maxDate - minDate || 86400000;
@@ -2514,7 +2726,6 @@ function renderChart() {
   
   let svgContent = '';
   
-  // Grid lines
   const gridLines = 4;
   for (let i = 0; i <= gridLines; i++) {
     const y = padT + (chartH / gridLines) * i;
@@ -2523,7 +2734,6 @@ function renderChart() {
     svgContent += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" fill="rgba(255,255,255,0.3)" font-size="10" font-family="sans-serif">${Math.round(val)}</text>`;
   }
   
-  // X-axis labels
   if (data.length >= 2) {
     const labelCount = Math.min(data.length, 5);
     const step = Math.max(1, Math.floor(data.length / labelCount));
@@ -2533,7 +2743,6 @@ function renderChart() {
       const label = d.date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
       svgContent += `<text x="${x}" y="${H - 5}" text-anchor="middle" fill="rgba(255,255,255,0.3)" font-size="9" font-family="sans-serif">${label}</text>`;
     }
-    // Always show last date
     if (data.length > 1) {
       const lastD = data[data.length - 1];
       const x = xPos(lastD.date);
@@ -2542,7 +2751,6 @@ function renderChart() {
     }
   }
   
-  // Build paths
   function buildPath(points, key) {
     if (points.length === 0) return '';
     let path = '';
@@ -2564,14 +2772,10 @@ function renderChart() {
     return path;
   }
   
-  // Weight line (green)
   const weightPath = buildPath(data, 'weight');
   const weightArea = buildArea(data, 'weight');
-  
-  // 1RM line (blue)
   const oneRmPath = buildPath(data, 'oneRm');
   
-  // Gradient defs
   svgContent += `
     <defs>
       <linearGradient id="greenGrad" x1="0" y1="0" x2="0" y2="1">
@@ -2581,12 +2785,10 @@ function renderChart() {
     </defs>
   `;
   
-  // Area fill
   if (data.length >= 2) {
     svgContent += `<path d="${weightArea}" fill="url(#greenGrad)"/>`;
   }
   
-  // Lines
   if (weightPath) {
     svgContent += `<path d="${weightPath}" fill="none" stroke="#A6FF00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
@@ -2594,7 +2796,6 @@ function renderChart() {
     svgContent += `<path d="${oneRmPath}" fill="none" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>`;
   }
   
-  // Dots
   data.forEach(d => {
     const x = xPos(d.date);
     const yW = yPos(d.weight);
@@ -2607,7 +2808,6 @@ function renderChart() {
   
   svg.innerHTML = svgContent;
   
-  // Diff
   if (data.length >= 2) {
     const first = data[0];
     const last = data[data.length - 1];
@@ -2615,13 +2815,13 @@ function renderChart() {
     const diffPct = first.weight > 0 ? ((diff / first.weight) * 100).toFixed(1) : 0;
     const diffEl = document.getElementById('chartDiff');
     if (diff > 0) {
-      diffEl.textContent = `+${diff} кг (+${diffPct}%)`;
+      diffEl.textContent = `+${diff.toFixed(1)} (+${diffPct}%)`;
       diffEl.className = 'chart-diff positive';
     } else if (diff < 0) {
-      diffEl.textContent = `${diff} кг (${diffPct}%)`;
+      diffEl.textContent = `${diff.toFixed(1)} (${diffPct}%)`;
       diffEl.className = 'chart-diff negative';
     } else {
-      diffEl.textContent = `${diff} кг (0%)`;
+      diffEl.textContent = `${diff.toFixed(1)} (0%)`;
       diffEl.className = 'chart-diff neutral';
     }
   } else {
@@ -2699,7 +2899,7 @@ function deleteManualPoint(index) {
   appData.manualPoints.splice(index, 1);
   saveData();
   renderChart();
-  openManualPointModal(); // Refresh modal
+  openManualPointModal();
 }
 
 // History
@@ -2910,7 +3110,7 @@ function importData(event) {
       const imported = JSON.parse(e.target.result);
       if (imported.program) {
         appData = imported;
-        if (!appData.profile) appData.profile = { name: 'Атлет', bodyWeight: 80, category: '', records: { squat: 0, bench: 0, deadlift: 0 } };
+        if (!appData.profile) appData.profile = { name: 'Атлет', gender: 'male', bodyWeight: 80, category: '', records: { squat: 0, bench: 0, deadlift: 0 } };
         if (!appData.manualPoints) appData.manualPoints = [];
         saveData();
         renderProgram();
