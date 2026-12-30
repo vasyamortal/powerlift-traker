@@ -319,7 +319,16 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
       <button class="btn-secondary mt-12" onclick="openManualPointModal()" style="font-size:13px;padding:10px;">📌 Внести стартовую точку</button>
     </div>
 
+       <!-- History -->
     <div style="margin-top:8px;">
+
+      <!-- Панель отчётов -->
+      <div style="display:flex;gap:6px;margin-bottom:12px;">
+        <button class="btn-small" style="flex:1;padding:10px 4px;font-size:11px;text-align:center;white-space:nowrap;" onclick="shareReport('week')">📊 За неделю</button>
+        <button class="btn-small" style="flex:1;padding:10px 4px;font-size:11px;text-align:center;white-space:nowrap;" onclick="shareReport('month')">📅 За месяц</button>
+        <button class="btn-small" style="flex:1;padding:10px 4px;font-size:11px;text-align:center;white-space:nowrap;" onclick="shareReport('all')">🏆 За всё время</button>
+      </div>
+
       <div class="flex-between mb-12">
         <h2 style="font-size:18px;font-weight:700;">📋 История тренировок</h2>
       </div>
@@ -1049,13 +1058,14 @@ function showWorkoutCompleteModal(session) {
     <div style="text-align:center;margin-bottom:16px;">
       <div style="font-size:14px;color:var(--text-secondary);">КПШ: <strong style="color:var(--accent-green);">${session.totalReps}</strong> | Тоннаж: <strong style="color:var(--accent-green);">${session.totalTonnage} кг</strong></div>
     </div>
-    ${suggestions ? `
+       ${suggestions ? `
       <div style="margin-bottom:12px;">
         <div style="font-size:14px;font-weight:600;margin-bottom:8px;">Предложения по прогрессии:</div>
         ${suggestions}
       </div>
       <button class="btn-primary" onclick="applyProgression()">✅ Применить прибавку</button>
     ` : ''}
+    <button class="btn-secondary" onclick="closeModal(); setTimeout(() => shareReport('workout', 0), 250);" style="margin-top:8px;">📤 Отправить отчёт</button>
     <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
   `;
   openModal();
@@ -1771,8 +1781,9 @@ function renderHistory() {
           <button class="history-action-btn" onclick="toggleHistoryDetails(${idx})">📖 Детали</button>
           <button class="history-action-btn delete" onclick="deleteHistory(${idx})">🗑 Удалить</button>
         </div>
-        <div class="history-details" id="historyDetails-${idx}">
+                <div class="history-details" id="historyDetails-${idx}">
           ${detailsHTML || '<p style="font-size:12px;color:var(--text-tertiary);">Нет данных</p>'}
+          <button class="btn-small" style="width:100%;margin-top:10px;padding:10px;text-align:center;" onclick="shareReport('workout', ${idx})">📤 Отчет за тренировку</button>
         </div>
       </div>
     `;
@@ -1907,7 +1918,221 @@ function importData(event) {
   reader.readAsText(file);
   event.target.value = '';
 }
+// ==================== REPORTS ====================
 
+function formatTonnage(t) {
+  if (t >= 1000) return (t / 1000).toFixed(1) + ' т';
+  return Math.round(t) + ' кг';
+}
+
+// Агрегация метрик по произвольному диапазону дат [startMs, endMs)
+function aggregateRange(startMs, endMs) {
+  const sessions = appData.history.filter(h => {
+    const t = new Date(h.date).getTime();
+    return t >= startMs && t < endMs;
+  });
+
+  let totalReps = 0, totalTonnage = 0;
+  let maxSquat = 0, maxBench = 0, maxDeadlift = 0;
+
+  sessions.forEach(h => {
+    totalReps += h.totalReps || 0;
+    totalTonnage += h.totalTonnage || 0;
+    (h.exercises || []).forEach(ex => {
+      const n = (ex.name || '').toLowerCase();
+      (ex.sets || []).forEach(s => {
+        const w = s.weight || 0;
+        if (n.includes('присед') && w > maxSquat) maxSquat = w;
+        if (n.includes('жим') && !n.includes('стоя') && !n.includes('фронт') && w > maxBench) maxBench = w;
+        if (n.includes('станов') && w > maxDeadlift) maxDeadlift = w;
+      });
+    });
+  });
+
+  return {
+    sessionCount: sessions.length,
+    totalReps,
+    totalTonnage,
+    avgWeight: totalReps > 0 ? totalTonnage / totalReps : 0,
+    maxSquat, maxBench, maxDeadlift
+  };
+}
+
+function generateWorkoutReport(session) {
+  if (!session) return 'Нет данных о тренировке';
+
+  const date = new Date(session.date);
+  const dateStr = date.toLocaleDateString('ru-RU', {
+    day: 'numeric', month: 'long', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
+
+  let text = `🏋️ Тренировка: ${session.dayName || 'Тренировка'}\n`;
+  text += `📅 ${dateStr}\n\n`;
+  text += `📊 Итоги:\n`;
+  text += `• КПШ: ${session.totalReps || 0}\n`;
+  text += `• Тоннаж: ${formatTonnage(session.totalTonnage || 0)}\n`;
+  text += `• Средний вес: ${(session.avgWeight || 0).toFixed(1)} кг\n`;
+
+  const exercisesWithSets = (session.exercises || []).filter(ex => ex.sets && ex.sets.length > 0);
+  if (exercisesWithSets.length > 0) {
+    text += `\n💪 Упражнения:\n`;
+    exercisesWithSets.forEach((ex, i) => {
+      text += `\n${i + 1}. ${ex.name}\n`;
+      const setsStr = ex.sets.map(s => `${s.weight}×${s.reps}`).join(' · ');
+      text += `   ${setsStr}\n`;
+    });
+  }
+
+  return text.trim();
+}
+
+function generateReport(periodType, singleWorkout = null) {
+  if (periodType === 'workout') {
+    return generateWorkoutReport(singleWorkout);
+  }
+
+  const nowMs = Date.now();
+  let cutoffMs, title;
+
+  if (periodType === 'week') {
+    cutoffMs = nowMs - 7 * 24 * 60 * 60 * 1000;
+    title = 'за неделю';
+  } else if (periodType === 'month') {
+    cutoffMs = nowMs - 30 * 24 * 60 * 60 * 1000;
+    title = 'за месяц';
+  } else if (periodType === 'all') {
+    cutoffMs = 0;
+    title = 'за всё время';
+  } else {
+    return 'Неизвестный тип отчета';
+  }
+
+  const current = aggregateRange(cutoffMs, nowMs + 1);
+
+  // Диапазон дат в шапке
+  const now = new Date();
+  let dateRange;
+  if (periodType === 'all') {
+    if (appData.history.length > 0) {
+      const earliest = new Date(appData.history[appData.history.length - 1].date);
+      dateRange = earliest.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+        + ' — ' + now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+    } else {
+      dateRange = 'нет данных';
+    }
+  } else {
+    const from = new Date(cutoffMs);
+    dateRange = from.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+      + ' — ' + now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  }
+
+  let text = `📊 Отчет ${title}\n`;
+  text += `📅 ${dateRange}\n\n`;
+
+  if (current.sessionCount === 0) {
+    text += `😴 За этот период тренировок нет.\n`;
+    return text.trim();
+  }
+
+  text += `🏋️ Тренировок: ${current.sessionCount}\n`;
+  text += `• КПШ: ${current.totalReps}\n`;
+  text += `• Тоннаж: ${formatTonnage(current.totalTonnage)}\n`;
+  text += `• Средний вес: ${current.avgWeight.toFixed(1)} кг\n`;
+
+  if (current.maxSquat > 0 || current.maxBench > 0 || current.maxDeadlift > 0) {
+    text += `\n💪 Топ-веса:\n`;
+    if (current.maxSquat > 0) text += `• Присед: ${current.maxSquat} кг\n`;
+    if (current.maxBench > 0) text += `• Жим лёжа: ${current.maxBench} кг\n`;
+    if (current.maxDeadlift > 0) text += `• Становая: ${current.maxDeadlift} кг\n`;
+  }
+
+  // Только для месячного отчёта — сравнение + DOTS/сумма
+  if (periodType === 'month') {
+    const prevStart = nowMs - 60 * 24 * 60 * 60 * 1000;
+    const prevEnd = nowMs - 30 * 24 * 60 * 60 * 1000;
+    const prev = aggregateRange(prevStart, prevEnd);
+
+    text += `\n📈 Сравнение с прошлым месяцем:\n`;
+    if (prev.sessionCount > 0) {
+      const sessDiff = current.sessionCount - prev.sessionCount;
+      if (sessDiff >= 0) text += `📈 Тренировок: +${sessDiff}\n`;
+      else text += `📉 Тренировок: ${sessDiff}\n`;
+
+      const tonDiff = current.totalTonnage - prev.totalTonnage;
+      if (tonDiff >= 0) text += `📈 Тоннаж: +${formatTonnage(tonDiff)}\n`;
+      else text += `📉 Тоннаж: −${formatTonnage(Math.abs(tonDiff))}\n`;
+    } else {
+      text += `— нет данных за предыдущий месяц\n`;
+    }
+
+    const p = appData.profile;
+    const sum = (p.records.squat || 0) + (p.records.bench || 0) + (p.records.deadlift || 0);
+    if (sum > 0) {
+      const dots = calculateDOTS(p.gender, p.bodyWeight, sum);
+      text += `\n🏆 Текущие силовые (из профиля):\n`;
+      text += `• Присед: ${p.records.squat || 0} кг\n`;
+      text += `• Жим: ${p.records.bench || 0} кг\n`;
+      text += `• Становая: ${p.records.deadlift || 0} кг\n`;
+      text += `• Сумма: ${sum} кг\n`;
+      text += `• DOTS: ${Math.round(dots)}\n`;
+    }
+  }
+
+  return text.trim();
+}
+
+// Универсальная отправка: копирует в буфер + открывает шаринг в Telegram
+async function shareReport(periodType, workoutRef = null) {
+  let singleWorkout = null;
+  if (periodType === 'workout') {
+    if (typeof workoutRef === 'number' && workoutRef >= 0 && workoutRef < appData.history.length) {
+      singleWorkout = appData.history[workoutRef];
+    } else if (workoutRef && typeof workoutRef === 'string') {
+      singleWorkout = appData.history.find(h => h.id === workoutRef);
+    }
+    if (!singleWorkout) singleWorkout = appData.history[0];
+  }
+
+  const reportText = generateReport(periodType, singleWorkout);
+
+  // Копируем в буфер — с fallback для старых WebView
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(reportText);
+      copied = true;
+    }
+  } catch (e) { /* игнорируем, попробуем fallback */ }
+
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = reportText;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      copied = true;
+    } catch (e) { /* совсем не получилось */ }
+  }
+
+  showToast(copied ? '📋 Отчет скопирован' : '⚠️ Не удалось скопировать');
+
+  // Открываем окно выбора чата в Telegram
+  const tg = window.Telegram?.WebApp;
+  if (tg && tg.openTelegramLink) {
+    const shareUrl = 'https://t.me/share/url?url='
+      + encodeURIComponent('PowerLift Pro')
+      + '&text=' + encodeURIComponent(reportText);
+    setTimeout(() => {
+      try { tg.openTelegramLink(shareUrl); }
+      catch (e) { console.warn('Telegram share error:', e); }
+    }, 300);
+  }
+}
 // ==================== INIT ====================
 document.addEventListener('DOMContentLoaded', init);
 
