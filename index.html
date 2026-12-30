@@ -49,14 +49,103 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 .exercise-stat { flex: 1; text-align: center; }
 .exercise-stat-label { font-size: 10px; color: var(--text-tertiary); text-transform: uppercase; }
 .exercise-stat-value { font-size: 15px; font-weight: 700; color: var(--accent-green); }
-.set-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.set-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
 .set-row:last-child { border-bottom: none; }
-.set-number { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex-shrink: 0; }
-.set-number.done { background: var(--accent-green); color: #000; }
-.set-input-group { display: flex; align-items: center; gap: 4px; flex: 1; }
-.set-input { width: 60px; padding: 8px 6px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: rgba(0,0,0,0.4); color: var(--text-primary); font-size: 16px; font-weight: 600; text-align: center; outline: none; transition: border-color 0.2s; }
+
+.set-number {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.set-number.done {
+  background: var(--accent-green);
+  color: #000;
+}
+
+.set-input-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.set-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.set-field-rpe {
+  flex: 0 0 62px;
+}
+
+.set-sep {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  margin-top: 10px;
+  flex-shrink: 0;
+}
+
+.set-input {
+  width: 100%;
+  padding: 7px 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: rgba(0,0,0,0.4);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.2s;
+  -webkit-appearance: textfield;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 .set-input:focus { border-color: var(--accent-blue); }
-.set-input-label { font-size: 11px; color: var(--text-tertiary); }
+.set-input::-webkit-inner-spin-button,
+.set-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.set-rpe-select {
+  width: 100%;
+  padding: 7px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: rgba(0,0,0,0.4);
+  color: var(--accent-green);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  text-align-last: center;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color 0.2s;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-rpe-select:focus { border-color: var(--accent-blue); }
+.set-rpe-select.empty { color: var(--text-tertiary); font-weight: 500; }
 .set-check-btn { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--border); background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; flex-shrink: 0; font-size: 18px; }
 .set-check-btn.checked { border-color: var(--accent-green); background: var(--accent-green); color: #000; }
 .set-check-btn:active { transform: scale(0.9); }
@@ -239,7 +328,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
     <div class="stat-chip"><div class="stat-chip-label">КПШ</div><div class="stat-chip-value" id="totalReps">0</div></div>
     <div class="stat-chip"><div class="stat-chip-label">Тоннаж</div><div class="stat-chip-value blue" id="totalTonnage">0 кг</div></div>
     <div class="stat-chip"><div class="stat-chip-label">Ср. вес</div><div class="stat-chip-value" id="avgWeight">0 кг</div></div>
-    <div class="stat-chip"><div class="stat-chip-label">Подходы</div><div class="stat-chip-value blue" id="totalSets">0/0</div></div>
+        <div class="stat-chip">
+      <div class="stat-chip-label">Подходы</div>
+      <div class="stat-chip-value blue" id="totalSets">0/0</div>
+    </div>
+    <div class="stat-chip">
+      <div class="stat-chip-label">Ср. RPE</div>
+      <div class="stat-chip-value" id="avgRpe">—</div>
+    </div>
   </div>
   <div class="content" id="workoutContent">
     <div class="empty-state"><div class="empty-state-icon">🏋️</div><p>Выберите день тренировки</p></div>
@@ -733,7 +829,39 @@ function loadDefaultProgram() {
 function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
 }
+// ==================== RPE / RIR ====================
 
+// Варианты селекта: value — числовой RPE (строка), short — что видно в закрытом селекте,
+// full — что видно в выпадающем списке.
+const RPE_OPTIONS = [
+  { value: '',    short: 'RPE —',   full: 'Запас / RPE (не выбрано)' },
+  { value: '10',  short: 'RPE 10',  full: 'Отказ · RPE 10' },
+  { value: '9.5', short: 'RPE 9.5', full: '0-1 в запасе · RPE 9.5' },
+  { value: '9',   short: 'RPE 9',   full: '1 в запасе · RPE 9' },
+  { value: '8.5', short: 'RPE 8.5', full: '1-2 в запасе · RPE 8.5' },
+  { value: '8',   short: 'RPE 8',   full: '2 в запасе · RPE 8' },
+  { value: '7.5', short: 'RPE 7.5', full: '2-3 в запасе · RPE 7.5' },
+  { value: '7',   short: 'RPE 7',   full: '3 в запасе · RPE 7' },
+  { value: '6',   short: 'RPE 6',   full: '4+ в запасе · RPE 6' }
+];
+
+// Расшифровка для истории и отчётов (более человекочитаемая)
+const RPE_LABELS = {
+  '10':  'отказ · RPE 10',
+  '9.5': '0-1 в запасе · RPE 9.5',
+  '9':   '1 в запасе · RPE 9',
+  '8.5': '1-2 в запасе · RPE 8.5',
+  '8':   '2 в запасе · RPE 8',
+  '7.5': '2-3 в запасе · RPE 7.5',
+  '7':   '3 в запасе · RPE 7',
+  '6':   '4+ в запасе · RPE 6'
+};
+
+function formatRpeLabel(rpeVal) {
+  if (rpeVal === '' || rpeVal == null) return '';
+  const key = String(rpeVal);
+  return RPE_LABELS[key] || ('RPE ' + key);
+}
 // ==================== DOTS CALCULATION ====================
 function calculateDOTS(gender, bodyWeight, total) {
   if (!bodyWeight || bodyWeight <= 0 || !total || total <= 0) return 0;
@@ -879,7 +1007,12 @@ function startWorkoutSession(dayIndex) {
       const weight = calculateExerciseWeight(ex);
       return {
         exerciseId: ex.id, name: ex.name, targetReps: ex.reps, targetWeight: weight,
-        sets: Array.from({length: ex.sets}, () => ({ weight: weight, reps: ex.reps, completed: false }))
+                sets: Array.from({length: ex.sets}, () => ({
+          weight: weight,
+          reps: ex.reps,
+          completed: false,
+          rpe: ''
+        }))
       };
     })
   };
@@ -904,7 +1037,19 @@ function renderWorkoutContent() {
     card.className = 'exercise-card';
     const completedSets = ex.sets.filter(s => s.completed).length;
     if (completedSets === ex.sets.length && ex.sets.length > 0) card.classList.add('completed');
-    const exTonnage = ex.sets.filter(s => s.completed).reduce((sum, s) => sum + s.weight * s.reps, 0);
+        const exTonnage = ex.sets.filter(s => s.completed).reduce((sum, s) => sum + s.weight * s.reps, 0);
+    const exReps = ex.sets.filter(s => s.completed).reduce((sum, s) => sum + s.reps, 0);
+    const exAvg = exReps > 0 ? (exTonnage / exReps).toFixed(1) : 0;
+
+    // Ср. RPE — только по выполненным подходам, где RPE выбран
+    let exRpeSum = 0, exRpeCnt = 0;
+    ex.sets.forEach(s => {
+      if (s.completed && s.rpe !== '' && s.rpe != null) {
+        const v = parseFloat(s.rpe);
+        if (Number.isFinite(v)) { exRpeSum += v; exRpeCnt++; }
+      }
+    });
+    const exAvgRpe = exRpeCnt > 0 ? (exRpeSum / exRpeCnt).toFixed(1) : '—';
     const exReps = ex.sets.filter(s => s.completed).reduce((sum, s) => sum + s.reps, 0);
     const exAvg = exReps > 0 ? (exTonnage / exReps).toFixed(1) : 0;
     card.innerHTML = `
@@ -915,10 +1060,11 @@ function renderWorkoutContent() {
         </div>
         <button class="weight-up-btn" onclick="incrementExerciseWeight(${exIdx})">+2.5 кг</button>
       </div>
-      <div class="exercise-stats">
+           <div class="exercise-stats">
         <div class="exercise-stat"><div class="exercise-stat-label">КПШ</div><div class="exercise-stat-value">${exReps}</div></div>
         <div class="exercise-stat"><div class="exercise-stat-label">Тоннаж</div><div class="exercise-stat-value">${exTonnage} кг</div></div>
         <div class="exercise-stat"><div class="exercise-stat-label">Ср.вес</div><div class="exercise-stat-value">${exAvg}</div></div>
+        <div class="exercise-stat"><div class="exercise-stat-label">Ср.RPE</div><div class="exercise-stat-value">${exAvgRpe}</div></div>
       </div>
       <div class="progress-bar"><div class="progress-fill" style="width:${ex.sets.length > 0 ? (completedSets/ex.sets.length*100) : 0}%"></div></div>
       <div style="margin-top:12px;" id="sets-${exIdx}">
@@ -932,18 +1078,35 @@ function renderWorkoutContent() {
 }
 
 function renderSetRow(exIdx, setIdx, set) {
+  const currentRpe = (set.rpe === undefined || set.rpe === null) ? '' : String(set.rpe);
+  const optionsHtml = RPE_OPTIONS.map(opt =>
+    `<option value="${opt.value}" label="${opt.short}"${currentRpe === opt.value ? ' selected' : ''}>${opt.full}</option>`
+  ).join('');
+
   return `
     <div class="set-row">
       <div class="set-number ${set.completed ? 'done' : ''}">${setIdx + 1}</div>
       <div class="set-input-group">
-        <div>
-          <input type="number" class="set-input" value="${set.weight}" step="2.5" onchange="updateSet(${exIdx},${setIdx},'weight',this.value)" onfocus="this.select()">
+        <div class="set-field">
+          <input type="number" class="set-input" value="${set.weight}" step="2.5"
+            onchange="updateSet(${exIdx},${setIdx},'weight',this.value)"
+            onfocus="this.select()">
           <div class="set-input-label">кг</div>
         </div>
-        <span style="color:var(--text-tertiary);margin:0 2px;">×</span>
-        <div>
-          <input type="number" class="set-input" value="${set.reps}" min="0" onchange="updateSet(${exIdx},${setIdx},'reps',this.value)" onfocus="this.select()">
+        <span class="set-sep">×</span>
+        <div class="set-field">
+          <input type="number" class="set-input" value="${set.reps}" min="0"
+            onchange="updateSet(${exIdx},${setIdx},'reps',this.value)"
+            onfocus="this.select()">
           <div class="set-input-label">повт</div>
+        </div>
+        <span class="set-sep">@</span>
+        <div class="set-field set-field-rpe">
+          <select class="set-rpe-select ${currentRpe === '' ? 'empty' : ''}"
+            onchange="updateSet(${exIdx},${setIdx},'rpe',this.value)">
+            ${optionsHtml}
+          </select>
+          <div class="set-input-label">RPE</div>
         </div>
       </div>
       <button class="set-check-btn ${set.completed ? 'checked' : ''}" onclick="toggleSet(${exIdx},${setIdx})">${set.completed ? '✓' : ''}</button>
@@ -953,10 +1116,15 @@ function renderSetRow(exIdx, setIdx, set) {
 }
 
 function updateSet(exIdx, setIdx, field, value) {
-  workoutSession.exercises[exIdx].sets[setIdx][field] = parseFloat(value) || 0;
+  if (field === 'rpe') {
+    // Храним строкой: '' | '6' | '6.5' | ... | '10'. Иначе «6.5» через parseFloat → 6.5 → можно,
+    // но пустая строка превратится в 0, что сломает логику «не указано».
+    workoutSession.exercises[exIdx].sets[setIdx].rpe = value;
+  } else {
+    workoutSession.exercises[exIdx].sets[setIdx][field] = parseFloat(value) || 0;
+  }
   renderWorkoutContent();
 }
-
 function toggleSet(exIdx, setIdx) {
   const set = workoutSession.exercises[exIdx].sets[setIdx];
   set.completed = !set.completed;
@@ -970,10 +1138,11 @@ function toggleSet(exIdx, setIdx) {
 function addSet(exIdx) {
   const ex = workoutSession.exercises[exIdx];
   const lastSet = ex.sets[ex.sets.length - 1];
-  ex.sets.push({
+    ex.sets.push({
     weight: lastSet ? lastSet.weight : ex.targetWeight,
     reps: lastSet ? lastSet.reps : ex.targetReps,
-    completed: false
+    completed: false,
+    rpe: ''
   });
   renderWorkoutContent();
 }
@@ -1004,6 +1173,19 @@ function updateWorkoutStats() {
   document.getElementById('totalTonnage').textContent = totalTonnage >= 1000 ? (totalTonnage/1000).toFixed(1) + ' т' : totalTonnage + ' кг';
   document.getElementById('avgWeight').textContent = totalReps > 0 ? (totalTonnage / totalReps).toFixed(1) + ' кг' : '0 кг';
   document.getElementById('totalSets').textContent = totalSetsDone + '/' + totalSetsAll;
+
+  // Ср. RPE по всей тренировке
+  let rpeSum = 0, rpeCnt = 0;
+  workoutSession.exercises.forEach(ex => {
+    ex.sets.forEach(s => {
+      if (s.completed && s.rpe !== '' && s.rpe != null) {
+        const v = parseFloat(s.rpe);
+        if (Number.isFinite(v)) { rpeSum += v; rpeCnt++; }
+      }
+    });
+  });
+  const avgRpeEl = document.getElementById('avgRpe');
+  if (avgRpeEl) avgRpeEl.textContent = rpeCnt > 0 ? (rpeSum / rpeCnt).toFixed(1) : '—';
 }
 
 function finishWorkout() {
@@ -1013,10 +1195,15 @@ function finishWorkout() {
     id: generateId(),
     date: new Date().toISOString(),
     dayName: workoutSession.dayName,
-    exercises: workoutSession.exercises.map(ex => ({
+        exercises: workoutSession.exercises.map(ex => ({
       name: ex.name,
       targetReps: ex.targetReps,
-      sets: ex.sets.filter(s => s.completed).map(s => ({ weight: s.weight, reps: s.reps }))
+      sets: ex.sets.filter(s => s.completed).map(s => ({
+        weight: s.weight,
+        reps: s.reps,
+        // RPE — строкой ('8', '9.5'), иначе в истории/отчётах придётся восстанавливать формат
+        rpe: (s.rpe !== '' && s.rpe != null) ? String(s.rpe) : null
+      }))
     }))
   };
 
@@ -1759,7 +1946,10 @@ function renderHistory() {
         if (ex.sets && ex.sets.length > 0) {
           detailsHTML += `<div class="history-exercise-block">
             <div class="history-exercise-name">${ex.name}</div>
-            ${ex.sets.map((s, si) => `<div class="history-set-row"><span style="color:var(--text-tertiary);">${si + 1}.</span> ${s.weight} кг × ${s.reps} повт</div>`).join('')}
+           ${ex.sets.map((s, si) => {
+  const rpePart = formatRpeLabel(s.rpe);
+  return `<div class="history-set-row"><span style="color:var(--text-tertiary);">${si + 1}.</span> ${s.weight} кг × ${s.reps} повт${rpePart ? ' <span style="color:var(--accent-green);">(' + rpePart + ')</span>' : ''}</div>`;
+}).join('')}
           </div>`;
         }
       });
@@ -1967,19 +2157,33 @@ function generateWorkoutReport(session) {
     hour: '2-digit', minute: '2-digit'
   });
 
-  let text = `🏋️ Тренировка: ${session.dayName || 'Тренировка'}\n`;
+    let text = `🏋️ Тренировка: ${session.dayName || 'Тренировка'}\n`;
   text += `📅 ${dateStr}\n\n`;
   text += `📊 Итоги:\n`;
   text += `• КПШ: ${session.totalReps || 0}\n`;
   text += `• Тоннаж: ${formatTonnage(session.totalTonnage || 0)}\n`;
   text += `• Средний вес: ${(session.avgWeight || 0).toFixed(1)} кг\n`;
 
+  // Ср. RPE по тренировке
+  let rpeSum = 0, rpeCnt = 0;
+  (session.exercises || []).forEach(ex => {
+    (ex.sets || []).forEach(s => {
+      if (s.rpe != null && s.rpe !== '' && Number.isFinite(parseFloat(s.rpe))) {
+        rpeSum += parseFloat(s.rpe); rpeCnt++;
+      }
+    });
+  });
+  if (rpeCnt > 0) text += `• Ср. RPE: ${(rpeSum / rpeCnt).toFixed(1)}\n`;
+
   const exercisesWithSets = (session.exercises || []).filter(ex => ex.sets && ex.sets.length > 0);
   if (exercisesWithSets.length > 0) {
     text += `\n💪 Упражнения:\n`;
     exercisesWithSets.forEach((ex, i) => {
       text += `\n${i + 1}. ${ex.name}\n`;
-      const setsStr = ex.sets.map(s => `${s.weight}×${s.reps}`).join(' · ');
+      const setsStr = ex.sets.map(s => {
+        const rpePart = formatRpeLabel(s.rpe);
+        return `${s.weight}×${s.reps}` + (rpePart ? ` (${rpePart})` : '');
+      }).join(' · ');
       text += `   ${setsStr}\n`;
     });
   }
