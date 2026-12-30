@@ -1563,22 +1563,192 @@ body {
 </div>
 
 <script>
+
 // ==================== TELEGRAM WEB APP ====================
 let telegramUser = null;
+let telegramUserId = 'guest';
+let cloudStorageSupported = false;
+let cloudSaveTimer = null;
+let cloudSaveChain = Promise.resolve();
+
+const CLOUD_KEY_PREFIX = 'plpro_u';
+const CLOUD_META_KEY   = 'plpro_meta';
+const CLOUD_CHUNK_SIZE = 4000; // < 4096 (лимит одного значения CloudStorage)
+
+function getGuestId() {
+  let gid = null;
+  try { gid = localStorage.getItem('powerlift_guest_id'); } catch (e) {}
+  if (!gid) {
+    gid = 'g_' + (typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : Date.now().toString(36) + Math.random().toString(36).slice(2));
+    try { localStorage.setItem('powerlift_guest_id', gid); } catch (e) {}
+  }
+  return gid;
+}
 
 function initTelegram() {
-  if (window.Telegram && window.Telegram.WebApp) {
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
-    
-    // Get user data
-    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
-      telegramUser = tg.initDataUnsafe.user;
-    }
+  const tg = window.Telegram?.WebApp;
+  const tgUser = tg?.initDataUnsafe?.user;
+
+   if (tg) {
+    try { tg.ready(); tg.expand(); } catch (e) { console.warn('Telegram init error:', e); }
+  }
+
+  telegramUser = tgUser || null;
+  telegramUserId = tgUser?.id || getGuestId();
+
+   // CloudStorage доступен начиная с Bot API / WebApp 6.9
+  cloudStorageSupported = !!(
+    tg &&
+    tg.CloudStorage &&
+    tg.isVersionAtLeast &&
+    tg.isVersionAtLeast('6.9')
+  );
+function getStorageKey() {
+  return 'powerlift_data_' + telegramUserId;
+}
+// ---------- CloudStorage promise wrappers с таймаутом ----------
+
+const CLOUD_TIMEOUT_MS = 5000;
+
+function withTimeout(promise, ms, fallback) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) { settled = true; resolve(fallback); }
+    }, ms);
+    promise.then(
+      (v) => { if (!settled) { settled = true; clearTimeout(timer); resolve(v); } },
+      (e) => { if (!settled) { settled = true; clearTimeout(timer); resolve(fallback); } }
+    );
+  });
+}
+
+function csGet(key) {
+  return withTimeout(
+    new Promise((resolve) => {
+      window.Telegram.WebApp.CloudStorage.getItem(key, (err, val) => {
+        resolve(err ? { ok: false, val: null } : { ok: true, val: val || '' });
+      });
+    }),
+    CLOUD_TIMEOUT_MS,
+    { ok: false, val: null, timeout: true }
+  );
+}
+
+function csSet(key, value) {
+  return withTimeout(
+    new Promise((resolve) => {
+      window.Telegram.WebApp.CloudStorage.setItem(key, value, (err) => {
+        resolve(!err);
+      });
+    }),
+    CLOUD_TIMEOUT_MS,
+    false
+  );
+}
+
+function csRemove(key) {
+  return withTimeout(
+    new Promise((resolve) => {
+      window.Telegram.WebApp.CloudStorage.removeItem(key, () => resolve(true));
+    }),
+    CLOUD_TIMEOUT_MS,
+    false
+  );
+}
+// ---------- Local storage ----------
+
+function saveLocal() {
+  try {
+    localStorage.setItem(getStorageKey(), JSON.stringify(appData));
+  } catch (e) {
+    console.error('Save local error:', e);
   }
 }
 
+function loadDataLocal() {
+  try {
+    const saved = localStorage.getItem(getStorageKey());
+    if (saved) appData = JSON.parse(saved);
+  } catch (e) {
+    console.error('Load error:', e);
+  }
+}
+
+// ---------- Cloud storage ----------
+
+function cloudSave(data) {
+  if (!cloudStorageSupported) {
+    return Promise.resolve({ ok: false, reason: 'unsupported' });
+  }
+
+  const json = JSON.stringify(data);
+  const chunks = [];
+  for (let i = 0; i < json.length; i += CLOUD_CHUNK_SIZE) {
+    chunks.push(json.slice(i, i + CLOUD_CHUNK_SIZE));
+  }
+
+  return csGet(CLOUD_META_KEY + '_' + telegramUserId).then((metaRes) => {
+    const prevCount = metaRes.ok ? (parseInt(metaRes.val, 10) || 0) : 0;
+
+    const chunkWrites = chunks.map((chunk, i) =>
+      csSet(CLOUD_KEY_PREFIX + telegramUserId + '_' + i, chunk)
+    );
+
+    return Promise.all(chunkWrites).then((results) => {
+      if (!results.every(Boolean)) {
+        return { ok: false, reason: 'chunk_write_failed' };
+      }
+      return csSet(CLOUD_META_KEY + '_' + telegramUserId, String(chunks.length))
+        .then((metaOk) => {
+          if (!metaOk) return { ok: false, reason: 'meta_write_failed' };
+
+          if (prevCount > chunks.length) {
+            for (let i = chunks.length; i < prevCount; i++) {
+              csRemove(CLOUD_KEY_PREFIX + telegramUserId + '_' + i);
+            }
+          }
+          return { ok: true };
+        });
+    });
+  });
+}
+
+function cloudLoad() {
+  if (!cloudStorageSupported) {
+    return Promise.resolve({ ok: false, reason: 'unsupported', data: null });
+  }
+
+  return csGet(CLOUD_META_KEY + '_' + telegramUserId).then((metaRes) => {
+    if (!metaRes.ok) {
+      return { ok: false, reason: metaRes.timeout ? 'timeout' : 'meta_read_failed', data: null };
+    }
+    if (!metaRes.val) return { ok: true, data: null };
+
+    const count = parseInt(metaRes.val, 10);
+    if (!count || count <= 0) return { ok: true, data: null };
+
+    const reads = [];
+    for (let i = 0; i < count; i++) {
+      reads.push(csGet(CLOUD_KEY_PREFIX + telegramUserId + '_' + i));
+    }
+
+    return Promise.all(reads).then((results) => {
+      if (!results.every((r) => r.ok)) {
+        return { ok: false, reason: 'chunk_read_failed', data: null };
+      }
+      const json = results.map((r) => r.val).join('');
+      if (!json) return { ok: true, data: null };
+      try {
+        return { ok: true, data: JSON.parse(json) };
+      } catch (e) {
+        return { ok: false, reason: 'parse_failed', data: null };
+      }
+    });
+  });
+}
 // ==================== DATA STORE ====================
 let appData = {
   program: [],
@@ -1593,29 +1763,48 @@ let appData = {
     category: '',
     records: { squat: 0, bench: 0, deadlift: 0 }
   },
-  manualPoints: []
+  manualPoints: [],
+  _lastModified: 0
 };
 
 // ==================== INITIALIZATION ====================
-function init() {
-  initTelegram();
-  loadData();
-  if (appData.program.length === 0) {
-    loadDefaultProgram();
+
+function toNum(v, fallback = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function normalizeData() {
+  if (!appData.profile || typeof appData.profile !== 'object') {
+    appData.profile = {};
   }
-  if (!appData.profile) {
-    appData.profile = { name: 'Атлет', gender: 'male', bodyWeight: 80, category: '', records: { squat: 0, bench: 0, deadlift: 0 } };
+  if (!appData.profile.name) appData.profile.name = 'Атлет';
+  if (appData.profile.gender !== 'male' && appData.profile.gender !== 'female') {
+    appData.profile.gender = 'male';
   }
-  if (!appData.manualPoints) {
-    appData.manualPoints = [];
+  appData.profile.bodyWeight = toNum(appData.profile.bodyWeight, 80) || 80;
+  if (typeof appData.profile.category !== 'string') appData.profile.category = '';
+
+  if (!appData.profile.records || typeof appData.profile.records !== 'object') {
+    appData.profile.records = {};
   }
-  
-  // Set name from Telegram if not set
-  if (telegramUser && (!appData.profile.name || appData.profile.name === 'Атлет')) {
-    appData.profile.name = telegramUser.first_name || 'Атлет';
-    saveData();
+  appData.profile.records.squat = toNum(appData.profile.records.squat, 0);
+  appData.profile.records.bench = toNum(appData.profile.records.bench, 0);
+  appData.profile.records.deadlift = toNum(appData.profile.records.deadlift, 0);
+
+  if (!Array.isArray(appData.manualPoints)) appData.manualPoints = [];
+  if (!Array.isArray(appData.history)) appData.history = [];
+  if (!appData.oneRepMax || typeof appData.oneRepMax !== 'object') appData.oneRepMax = {};
+  if (!appData.settings || typeof appData.settings !== 'object') appData.settings = {};
+  appData.settings.barbellWeight = toNum(appData.settings.barbellWeight, 20) || 20;
+
+  if (typeof appData._lastModified !== 'number' || !Number.isFinite(appData._lastModified)) {
+    appData._lastModified = 0;
   }
-  
+  if (!Array.isArray(appData.program)) appData.program = [];
+}
+
+function rerenderAll() {
   renderProgram();
   renderWorkoutDays();
   renderProfile();
@@ -1623,25 +1812,149 @@ function init() {
   renderChart();
 }
 
-function loadData() {
-  try {
-    const saved = localStorage.getItem('powerlift_pro_data');
-    if (saved) {
-      appData = JSON.parse(saved);
-    }
-  } catch(e) {
-    console.error('Load error:', e);
+function init() {
+  initTelegram();
+  loadDataLocal();
+
+  // Захватываем состояние ДО loadDefaultProgram — это критично для sync-логики
+  const hadLocalData = !!(appData.program && appData.program.length > 0);
+
+  if (!hadLocalData) {
+    loadDefaultProgram();
   }
+
+  normalizeData();
+
+  // Автоподстановка имени из Telegram БЕЗ saveData (чтобы не бампать timestamp)
+  if (telegramUser && (!appData.profile.name || appData.profile.name === 'Атлет')) {
+    const parts = [telegramUser.first_name, telegramUser.last_name].filter(Boolean);
+    appData.profile.name = parts.join(' ') || 'Атлет';
+    saveLocal();
+  }
+
+  rerenderAll();
+
+  // Асинхронная синхронизация — не блокирует UI
+  if (cloudStorageSupported) {
+    syncWithCloud(hadLocalData);
+  }
+}
+
+// Единственная точка, которая бампает _lastModified и планирует облачное сохранение.
+// Вызывать ТОЛЬКО на действиях пользователя (toggleSet, addExercise, finishWorkout и т.п.).
+function enqueueCloudSave() {
+  const snapshot = JSON.parse(JSON.stringify(appData));
+  cloudSaveChain = cloudSaveChain
+    .catch(() => {}) // одна ошибка не должна убивать цепочку
+    .then(() => cloudSave(snapshot));
+  return cloudSaveChain;
 }
 
 function saveData() {
-  try {
-    localStorage.setItem('powerlift_pro_data', JSON.stringify(appData));
-  } catch(e) {
-    console.error('Save error:', e);
+  appData._lastModified = Date.now();
+  saveLocal();
+
+  if (cloudStorageSupported) {
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => {
+      enqueueCloudSave();
+    }, 1500);
   }
 }
 
+async function syncWithCloud(hadLocalData) {
+  try {
+    const res = await cloudLoad();
+    if (!res.ok) {
+      console.warn('Cloud sync skipped:', res.reason);
+      return;
+    }
+
+    const cloudData = res.data;
+    const cloudHasData = !!(cloudData && cloudData.program && cloudData.program.length > 0);
+    const userActedBeforeSync = !!(appData._lastModified && appData._lastModified > 0);
+
+    const applyCloud = async () => {
+      // Отменяем pending-дебаунс и дожидаемся in-flight-сохранений,
+      // чтобы они не перезаписали облако после подмены appData
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = null;
+      try { await cloudSaveChain; } catch (e) {}
+
+      appData = cloudData;
+      normalizeData();
+      saveLocal();
+      rerenderAll();
+
+      // Сброс активной сессии — её данные уже не соответствуют appData
+      if (typeof selectedWorkoutDay !== 'undefined') selectedWorkoutDay = null;
+      if (typeof workoutSession !== 'undefined') workoutSession = null;
+      const finishBtn = document.getElementById('finishWorkoutBtn');
+      if (finishBtn) finishBtn.style.display = 'none';
+
+      showToast('☁️ Данные загружены из облака');
+    };
+
+    const pushLocal = async () => {
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = null;
+      const r = await enqueueCloudSave();
+      if (r && !r.ok) showToast('⚠️ Не удалось сохранить в облако', 'error');
+    };
+
+    // --- Ветка 1: облако есть, локально пусто, пользователь ещё не действовал
+    if (cloudHasData && !hadLocalData && !userActedBeforeSync) {
+      await applyCloud();
+      return;
+    }
+
+    // --- Ветка 2: облако есть, локально пусто, пользователь успел что-то сделать
+    if (cloudHasData && !hadLocalData && userActedBeforeSync) {
+      const pull = confirm(
+        'В облаке есть сохранённые данные, но вы уже начали работу.\n\n' +
+        'OK — загрузить из облака (недавние изменения будут потеряны)\n' +
+        'Отмена — оставить ваши данные (перезапишут облако)'
+      );
+      if (pull) await applyCloud();
+      else await pushLocal();
+      return;
+    }
+
+    // --- Ветка 3: оба источника есть
+    if (cloudHasData && hadLocalData) {
+      const cloudTime = cloudData._lastModified || 0;
+      const localTime = appData._lastModified || 0;
+
+      // Конфликт с равными/сбитыми часами и уже совершёнными действиями — спрашиваем
+      if (userActedBeforeSync && cloudTime > localTime) {
+        const pull = confirm(
+          'Обнаружены более свежие облачные данные.\n\n' +
+          'OK — загрузить из облака (ваши локальные изменения потеряются)\n' +
+          'Отмена — оставить локальные (перезапишут облако)'
+        );
+        if (pull) await applyCloud();
+        else await pushLocal();
+        return;
+      }
+
+      if (cloudTime > localTime) {
+        await applyCloud();
+      } else if (localTime > cloudTime) {
+        await pushLocal();
+      }
+      // Равные timestamps — уже синхронизированы
+      return;
+    }
+
+    // --- Ветка 4: облако пусто, локально есть что-то
+    if (!cloudHasData && appData.program && appData.program.length > 0) {
+      await pushLocal();
+      return;
+    }
+  } catch (e) {
+    console.error('Cloud sync error:', e);
+  }
+}
 function loadDefaultProgram() {
   appData.program = [
     {
@@ -1670,7 +1983,8 @@ function loadDefaultProgram() {
     'Жим лёжа': 110,
     'Становая тяга': 160
   };
-  saveData();
+  // Только локально, без бампа timestamp — иначе sync решит, что локальные данные свежее облачных
+  saveLocal();
 }
 
 function generateId() {
@@ -3145,7 +3459,7 @@ function importData(event) {
 }
 
 // ==================== INIT ====================
-document.addEventListener('DOMContentLoaded', init);
+
 </script>
 </body>
 </html>
