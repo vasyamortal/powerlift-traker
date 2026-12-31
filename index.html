@@ -1611,6 +1611,7 @@ function escapeHtml(str) {
 }
 
 
+
 function renderProgram() {
   const container = document.getElementById('programList');
   container.innerHTML = '';
@@ -1776,11 +1777,10 @@ function setWeightModeUI(mode, btn) {
 function addExercise(dayIdx) {
   const name = document.getElementById('newExName').value.trim();
   if (!name) { showToast('Введите название', 'error'); return; }
+  const isBaseEl = document.getElementById('newExIsBase');
   const ex = {
     id: generateId(), name,
-      const isBaseEl = document.getElementById('newExIsBase');
-  const ex = {
-    id: generateId(), name,
+
     sets: parseInt(document.getElementById('newExSets').value) || 4,
     reps: parseInt(document.getElementById('newExReps').value) || 5,
     weightMode: currentWeightMode,
