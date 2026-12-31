@@ -402,9 +402,177 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 </style>
 </head>
 <body>
+/* ===== Calendar ===== */
+.calendar-container {
+  background: var(--bg-card);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+}
 
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.calendar-nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  padding: 0;
+}
+
+.calendar-nav-btn:active { transform: scale(0.9); background: var(--bg-card-hover); }
+
+.calendar-month-title {
+  flex: 1;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.calendar-stats {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.calendar-weekdays,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.calendar-weekdays { margin-bottom: 4px; }
+
+.calendar-weekdays > div {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  padding: 4px 0;
+}
+
+.calendar-day {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-radius: 8px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s;
+  background: rgba(255,255,255,0.02);
+  user-select: none;
+}
+
+.calendar-day.empty { cursor: default; background: transparent; }
+.calendar-day.no-training { cursor: default; opacity: 0.45; }
+
+.calendar-day.has-training {
+  color: #000;
+  background: linear-gradient(135deg, #A6FF00 0%, #00C853 100%);
+  font-weight: 800;
+  box-shadow: 0 0 10px rgba(166,255,0,0.45);
+}
+
+.calendar-day.has-training:active { transform: scale(1.08); }
+
+.calendar-day.is-today {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: -2px;
+}
+
+.calendar-day.is-today.has-training {
+  box-shadow: 0 0 10px rgba(166,255,0,0.45), 0 0 0 2px var(--accent-blue);
+}
+
+.calendar-day.is-selected {
+  transform: scale(1.15);
+  box-shadow: 0 0 14px rgba(166,255,0,0.8);
+  z-index: 1;
+}
+
+.calendar-day-details {
+  margin-top: 12px;
+  transition: max-height 0.3s ease;
+}
+
+.calendar-details-card {
+  background: rgba(0,0,0,0.35);
+  border: 1px solid var(--border-active);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  animation: fadeIn 0.3s ease;
+}
+
+.calendar-details-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent-green);
+  margin-bottom: 10px;
+}
+
+.calendar-details-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.calendar-detail-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.calendar-detail-row strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
 <div class="toast" id="toast"></div>
-
+<!-- Общие SVG-градиенты (используются во всех иконках) -->
+<svg style="display:none" aria-hidden="true" width="0" height="0">
+  <defs>
+    <linearGradient id="grad-green" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A6FF00"/>
+      <stop offset="100%" stop-color="#00C853"/>
+    </linearGradient>
+    <linearGradient id="grad-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00D4FF"/>
+      <stop offset="100%" stop-color="#0066FF"/>
+    </linearGradient>
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD700"/>
+      <stop offset="100%" stop-color="#FF8C00"/>
+    </linearGradient>
+    <linearGradient id="grad-fire" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF6B00"/>
+      <stop offset="100%" stop-color="#FF2E00"/>
+    </linearGradient>
+  </defs>
+</svg>
 <div class="header">
   <h1 id="headerTitle">Тренировка</h1>
   <div class="header-subtitle" id="headerSubtitle">Силовые тренировки</div>
@@ -417,7 +585,13 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
        <div class="timer-controls">
       <button class="timer-ctrl-btn start" id="timerStartBtn" onclick="toggleTimer()">▶</button>
       <button class="timer-ctrl-btn stop" onclick="resetTimer()">↺</button>
-      <button class="timer-sound-btn" id="timerSoundBtn" onclick="toggleTimerSound()" title="Звук таймера">🔊</button>
+            <button class="timer-sound-btn" id="timerSoundBtn" onclick="toggleTimerSound()" title="Звук таймера">
+        <svg viewBox="0 0 20 20" fill="none">
+          <path d="M3 7 H6 L10 4 V16 L6 13 H3 V7 Z" fill="url(#grad-green)"/>
+          <path d="M13 7 C14 8 14.5 9 14.5 10 C14.5 11 14 12 13 13" stroke="url(#grad-green)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+          <path d="M15 5 C16.5 6.5 17 8 17 10 C17 12 16.5 13.5 15 15" stroke="url(#grad-green)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        </svg>
+      </button>
     </div>
     <div style="display:flex;gap:4px;flex-wrap:wrap;flex:1;">
       <button class="rest-btn" onclick="setTimer(90)">1:30</button>
@@ -429,13 +603,27 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   <div class="stats-bar" id="workoutStatsBar">
     <div class="stat-chip"><div class="stat-chip-label">КПШ</div><div class="stat-chip-value" id="totalReps">0</div></div>
       <div class="stat-chip"><div class="stat-chip-label">Тоннаж</div><div class="stat-chip-value blue" id="totalTonnage">0 кг</div></div>
-    <div class="stat-chip">
-      <div class="stat-chip-label">🏆 База</div>
+        <div class="stat-chip">
+      <div class="stat-chip-label">
+        <svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none">
+          <path d="M6 3 H14 V8 C14 10.5 12 12 10 12 C8 12 6 10.5 6 8 V3 Z" fill="url(#grad-gold)"/>
+          <path d="M6 5 H3 C3 7 4 8 5 8" stroke="url(#grad-gold)" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+          <path d="M14 5 H17 C17 7 16 8 15 8" stroke="url(#grad-gold)" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+          <rect x="9" y="12" width="2" height="3" fill="url(#grad-gold)"/>
+          <rect x="7" y="15" width="6" height="2" rx="0.5" fill="url(#grad-gold)"/>
+        </svg>
+        База
+      </div>
       <div class="stat-chip-value" id="baseTonnage" style="font-size:15px;">0 кг</div>
       <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;" id="baseReps">0 КПШ</div>
     </div>
     <div class="stat-chip">
-      <div class="stat-chip-label">🔧 Подсобка</div>
+      <div class="stat-chip-label">
+        <svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none">
+          <path d="M14 3 C12 3 10.5 4.5 10.5 6.5 C10.5 7 10.6 7.4 10.8 7.8 L4 14.6 C3.6 15 3.6 15.7 4 16.1 C4.4 16.5 5.1 16.5 5.5 16.1 L12.3 9.3 C12.7 9.5 13.2 9.6 13.7 9.6 C15.7 9.6 17.2 8.1 17.2 6.1 C17.2 5.6 17.1 5.1 16.9 4.7 L15 6.6 L13.4 5 L15.3 3.1 C14.9 3 14.4 3 14 3 Z" fill="url(#grad-blue)"/>
+        </svg>
+        Подсобка
+      </div>
       <div class="stat-chip-value blue" id="auxTonnage" style="font-size:15px;">0 кг</div>
       <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;" id="auxReps">0 КПШ</div>
     </div>
@@ -449,8 +637,18 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
       <div class="stat-chip-value" id="avgRpe">—</div>
     </div>
   </div>
-  <div class="content" id="workoutContent">
-    <div class="empty-state"><div class="empty-state-icon">🏋️</div><p>Выберите день тренировки</p></div>
+   <div class="content" id="workoutContent">
+    <div class="empty-state">
+      <svg class="empty-state-svg" viewBox="0 0 64 64" fill="none">
+        <rect x="4" y="26" width="6" height="12" rx="2" fill="url(#grad-green)"/>
+        <rect x="54" y="26" width="6" height="12" rx="2" fill="url(#grad-green)"/>
+        <rect x="14" y="20" width="3" height="24" rx="1" fill="url(#grad-green)" opacity="0.85"/>
+        <rect x="47" y="20" width="3" height="24" rx="1" fill="url(#grad-green)" opacity="0.85"/>
+        <rect x="10" y="30" width="44" height="4" rx="2" fill="url(#grad-green)"/>
+        <ellipse cx="32" cy="16" rx="22" ry="3" fill="#A6FF00" opacity="0.35"/>
+      </svg>
+      <p>Выберите день тренировки</p>
+    </div>
   </div>
   <div class="content">
     <button class="btn-primary" onclick="finishWorkout()" id="finishWorkoutBtn" style="display:none;">✅ Завершить тренировку</button>
@@ -500,8 +698,25 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
         <div class="legend-item"><div class="legend-dot weight"></div>Рабочий вес</div>
         <div class="legend-item"><div class="legend-dot onerm"></div>Расч. 1ПМ</div>
       </div>
-      <button class="btn-secondary mt-12" onclick="openManualPointModal()" style="font-size:13px;padding:10px;">📌 Внести стартовую точку</button>
+            <button class="btn-secondary mt-12" onclick="openManualPointModal()" style="font-size:13px;padding:10px;">📌 Внести стартовую точку</button>
     </div>
+
+    <!-- Календарь тренировок -->
+    <div class="calendar-container" id="calendarContainer">
+      <div class="calendar-header">
+        <button class="calendar-nav-btn" onclick="calendarPrevMonth()" aria-label="Предыдущий месяц">◀</button>
+        <div class="calendar-month-title" id="calendarMonthTitle">—</div>
+        <button class="calendar-nav-btn" onclick="calendarNextMonth()" aria-label="Следующий месяц">▶</button>
+      </div>
+      <div class="calendar-stats" id="calendarStats">Тренировок в этом месяце: 0</div>
+      <div class="calendar-weekdays">
+        <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+      <div class="calendar-day-details" id="calendarDayDetails"></div>
+    </div>
+
+    <!-- History -->
 
        <!-- History -->
     <div style="margin-top:8px;">
@@ -620,13 +835,107 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 </div>
 
 <div class="bottom-nav">
-  <button class="nav-item active" onclick="switchTab('workout', this)"><span class="nav-icon">🏋️</span><span class="nav-label">Тренировка</span></button>
-  <button class="nav-item" onclick="switchTab('program', this)"><span class="nav-icon">📋</span><span class="nav-label">Программа</span></button>
-   <button class="nav-item" onclick="switchTab('progress', this)"><span class="nav-icon">📈</span><span class="nav-label">Прогресс</span></button>
-  <button class="nav-item" onclick="switchTab('profile', this)"><span class="nav-icon">👤</span><span class="nav-label">Профиль</span></button>
-  <button class="nav-item" onclick="switchTab('calculator', this)"><span class="nav-icon">🧮</span><span class="nav-label">Калькулятор</span></button>
+  <button class="nav-item active" onclick="switchTab('workout', this)">
+    <svg class="nav-icon-svg" viewBox="0 0 28 28" fill="none">
+      <rect x="1" y="9" width="3" height="10" rx="1" fill="url(#grad-green)"/>
+      <rect x="24" y="9" width="3" height="10" rx="1" fill="url(#grad-green)"/>
+      <rect x="4" y="11" width="2.5" height="6" rx="0.75" fill="url(#grad-green)" opacity="0.9"/>
+      <rect x="21.5" y="11" width="2.5" height="6" rx="0.75" fill="url(#grad-green)" opacity="0.9"/>
+      <rect x="6.5" y="12.75" width="15" height="2.5" rx="1.25" fill="url(#grad-green)"/>
+    </svg>
+    <span class="nav-label">Тренировка</span>
+  </button>
+  <button class="nav-item" onclick="switchTab('program', this)">
+    <svg class="nav-icon-svg" viewBox="0 0 28 28" fill="none">
+      <rect x="5" y="5" width="18" height="20" rx="2.5" fill="url(#grad-blue)" fill-opacity="0.15" stroke="url(#grad-blue)" stroke-width="1.6"/>
+      <rect x="10" y="3" width="8" height="4" rx="1" fill="url(#grad-blue)"/>
+      <line x1="9" y1="12" x2="19" y2="12" stroke="url(#grad-blue)" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="9" y1="16" x2="19" y2="16" stroke="url(#grad-blue)" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="9" y1="20" x2="16" y2="20" stroke="url(#grad-blue)" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+    <span class="nav-label">Программа</span>
+  </button>
+  <button class="nav-item" onclick="switchTab('progress', this)">
+    <svg class="nav-icon-svg" viewBox="0 0 28 28" fill="none">
+      <polyline points="4,20 10,14 14,17 22,8" stroke="url(#grad-green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <polyline points="17,8 22,8 22,13" stroke="url(#grad-green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <circle cx="4" cy="20" r="1.6" fill="url(#grad-green)"/>
+      <circle cx="10" cy="14" r="1.6" fill="url(#grad-green)"/>
+      <circle cx="14" cy="17" r="1.6" fill="url(#grad-green)"/>
+    </svg>
+    <span class="nav-label">Прогресс</span>
+  </button>
+  <button class="nav-item" onclick="switchTab('profile', this)">
+    <svg class="nav-icon-svg" viewBox="0 0 28 28" fill="none">
+      <circle cx="14" cy="14" r="11" fill="url(#grad-blue)" fill-opacity="0.12" stroke="url(#grad-blue)" stroke-width="1.6"/>
+      <circle cx="14" cy="11" r="3.6" fill="url(#grad-blue)"/>
+      <path d="M7 22 C7 18 10 16 14 16 C18 16 21 18 21 22 Z" fill="url(#grad-blue)"/>
+    </svg>
+    <span class="nav-label">Профиль</span>
+  </button>
+  <button class="nav-item" onclick="switchTab('calculator', this)">
+    <svg class="nav-icon-svg" viewBox="0 0 28 28" fill="none">
+      <rect x="5" y="3" width="18" height="22" rx="2.5" fill="url(#grad-gold)" fill-opacity="0.15" stroke="url(#grad-gold)" stroke-width="1.6"/>
+      <rect x="8" y="6" width="12" height="4" rx="1" fill="url(#grad-gold)" fill-opacity="0.65"/>
+      <circle cx="10" cy="14" r="1.5" fill="url(#grad-gold)"/>
+      <circle cx="14" cy="14" r="1.5" fill="url(#grad-gold)"/>
+      <circle cx="18" cy="14" r="1.5" fill="url(#grad-gold)"/>
+      <circle cx="10" cy="18.5" r="1.5" fill="url(#grad-gold)"/>
+      <circle cx="14" cy="18.5" r="1.5" fill="url(#grad-gold)"/>
+      <circle cx="18" cy="18.5" r="1.5" fill="url(#grad-gold)"/>
+    </svg>
+    <span class="nav-label">Калькулятор</span>
+  </button>
 </div>
+/* ===== SVG Icons ===== */
+.nav-icon-svg {
+  width: 26px;
+  height: 26px;
+  transition: filter 0.25s, transform 0.15s;
+  filter: drop-shadow(0 0 3px rgba(166,255,0,0.2)) saturate(0.6);
+  opacity: 0.75;
+}
 
+.nav-item.active .nav-icon-svg {
+  filter: drop-shadow(0 0 7px rgba(166,255,0,0.85));
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.nav-item:active .nav-icon-svg { transform: scale(0.92); }
+
+.empty-state-svg {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 12px;
+  filter: drop-shadow(0 0 8px rgba(166,255,0,0.4));
+}
+
+.inline-icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  margin-right: 3px;
+  filter: drop-shadow(0 0 3px rgba(255,255,255,0.2));
+}
+
+.inline-icon-sm {
+  width: 12px;
+  height: 12px;
+  vertical-align: middle;
+  margin-right: 2px;
+}
+
+.timer-sound-btn svg {
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 0 3px rgba(166,255,0,0.5));
+}
+
+.timer-sound-btn.off svg {
+  filter: none;
+  opacity: 0.5;
+}
 <div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
   <div class="modal" id="modalContent">
     <div class="modal-handle"></div>
@@ -844,6 +1153,7 @@ function rerenderAll() {
   renderProfile();
   renderHistory();
   renderChart();
+  renderCalendar();
 }
 
 function init() {
@@ -861,6 +1171,10 @@ function init() {
   }
 
   rerenderAll();
+
+  rerenderAll();
+  renderCalendar();
+  updateTimerSoundBtn();
 
   if (cloudStorageSupported) syncWithCloud(hadLocalData);
 }
@@ -1226,8 +1540,7 @@ function switchTab(tab, btn) {
   document.getElementById('headerTitle').textContent = titles[tab];
   document.getElementById('headerSubtitle').textContent = subtitles[tab];
   if (tab === 'program') renderProgram();
-  if (tab === 'progress') { renderHistory(); renderChart(); }
-  if (tab === 'profile') renderProfile();
+  if (tab === 'progress') { renderHistory(); renderChart(); renderCalendar(); }  if (tab === 'profile') renderProfile();
 }
 
 // ==================== TOAST ====================
@@ -1284,7 +1597,17 @@ function updateTimerSoundBtn() {
   const btn = document.getElementById('timerSoundBtn');
   if (!btn) return;
   const on = appData.settings.timerSound !== false;
-  btn.textContent = on ? '🔊' : '🔇';
+  btn.innerHTML = on
+    ? `<svg viewBox="0 0 20 20" fill="none">
+         <path d="M3 7 H6 L10 4 V16 L6 13 H3 V7 Z" fill="url(#grad-green)"/>
+         <path d="M13 7 C14 8 14.5 9 14.5 10 C14.5 11 14 12 13 13" stroke="url(#grad-green)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+         <path d="M15 5 C16.5 6.5 17 8 17 10 C17 12 16.5 13.5 15 15" stroke="url(#grad-green)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+       </svg>`
+    : `<svg viewBox="0 0 20 20" fill="none">
+         <path d="M3 7 H6 L10 4 V16 L6 13 H3 V7 Z" fill="url(#grad-green)" opacity="0.4"/>
+         <line x1="13" y1="8" x2="17" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+         <line x1="17" y1="8" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+       </svg>`;
   btn.classList.toggle('off', !on);
 }
 
@@ -1442,7 +1765,12 @@ function renderWorkoutContent() {
        const warmupHtml = `
       <div class="warmup-block">
         <div class="warmup-header">
-          <span class="warmup-title">🔥 Разминка</span>
+                   <span class="warmup-title">
+            <svg class="inline-icon" viewBox="0 0 20 20" fill="none">
+              <path d="M10 2 C10 2 12 5 12 8 C13 6 14 5 15 7 C15.5 9 14 11 14 13 C14 16 12 18 10 18 C7 18 5 16 5 13 C5 11 6 10 6 8 C6.5 6 8 5 8 5 C8 5 9 7 9 8 C9.5 7 10 4 10 2 Z" fill="url(#grad-fire)"/>
+            </svg>
+            Разминка
+          </span>
           <div class="warmup-actions">
             <button class="warmup-add-btn" onclick="addWarmupSet(${exIdx})">+ Разминочный</button>
             <button class="warmup-auto-btn" onclick="autoGenerateWarmup(${exIdx})">⚡ Авторазминка</button>
@@ -1734,7 +2062,20 @@ function renderProgram() {
   const container = document.getElementById('programList');
   container.innerHTML = '';
   if (appData.program.length === 0) {
-    container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📋</div><p>Нет тренировочных дней</p><p style="font-size:13px;margin-top:8px;">Нажмите "+ День" чтобы создать</p></div>`;
+       container.innerHTML = `<div class="empty-state">
+      <svg class="empty-state-svg" viewBox="0 0 64 64" fill="none">
+        <rect x="14" y="10" width="36" height="44" rx="5" fill="url(#grad-blue)" fill-opacity="0.15" stroke="url(#grad-blue)" stroke-width="2.5"/>
+        <rect x="24" y="6" width="16" height="7" rx="2" fill="url(#grad-blue)"/>
+        <circle cx="22" cy="24" r="2" fill="url(#grad-blue)"/>
+        <line x1="27" y1="24" x2="44" y2="24" stroke="url(#grad-blue)" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="22" cy="34" r="2" fill="url(#grad-blue)"/>
+        <line x1="27" y1="34" x2="44" y2="34" stroke="url(#grad-blue)" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="22" cy="44" r="2" fill="url(#grad-blue)"/>
+        <line x1="27" y1="44" x2="38" y2="44" stroke="url(#grad-blue)" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <p>Нет тренировочных дней</p>
+      <p style="font-size:13px;margin-top:8px;">Нажмите "+ День" чтобы создать</p>
+    </div>`;
     return;
   }
   appData.program.forEach((day, dayIdx) => {
@@ -2532,7 +2873,18 @@ function deleteManualPoint(index) {
 function renderHistory() {
   const container = document.getElementById('historyList');
   if (!appData.history || appData.history.length === 0) {
-    container.innerHTML = '<div class="empty-state"><p style="font-size:13px;">Пока нет завершённых тренировок</p></div>';
+        container.innerHTML = `<div class="empty-state">
+      <svg class="empty-state-svg" viewBox="0 0 64 64" fill="none">
+        <polyline points="10,46 22,30 30,38 44,18" stroke="url(#grad-green)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <circle cx="10" cy="46" r="3" fill="url(#grad-green)"/>
+        <circle cx="22" cy="30" r="3" fill="url(#grad-green)"/>
+        <circle cx="30" cy="38" r="3" fill="url(#grad-green)"/>
+        <circle cx="44" cy="18" r="3" fill="url(#grad-green)"/>
+        <polyline points="39,14 44,18 40,23" stroke="url(#grad-green)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <line x1="10" y1="52" x2="54" y2="52" stroke="url(#grad-green)" stroke-width="2" opacity="0.5" stroke-linecap="round"/>
+      </svg>
+      <p style="font-size:13px;">Пока нет завершённых тренировок</p>
+    </div>`;
     return;
   }
   container.innerHTML = appData.history.slice(0, 50).map((h, idx) => {
@@ -2598,6 +2950,7 @@ function deleteHistory(idx) {
   saveData();
   renderHistory();
   renderChart();
+  renderCalendar();
   showToast('Запись удалена');
 }
 
@@ -3002,7 +3355,145 @@ async function shareReport(periodType, workoutRef = null) {
     }, 300);
   }
 }
-// ==================== INIT ====================
+// ==================== CALENDAR ====================
+let calendarYear  = new Date().getFullYear();
+let calendarMonth = new Date().getMonth(); // 0..11
+let calendarSelectedDate = null;           // 'YYYY-MM-DD' | null
+
+function calendarDateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function getSessionsForDate(dateKey) {
+  return (appData.history || []).filter(h => calendarDateKey(new Date(h.date)) === dateKey);
+}
+
+function renderCalendar() {
+  const grid = document.getElementById('calendarGrid');
+  if (!grid) return;
+
+  const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const titleEl = document.getElementById('calendarMonthTitle');
+  if (titleEl) titleEl.textContent = `${monthNames[calendarMonth]} ${calendarYear}`;
+
+  // Множество тренировочных дат (всего, не только в месяце)
+  const trainingDates = new Set();
+  (appData.history || []).forEach(h => {
+    trainingDates.add(calendarDateKey(new Date(h.date)));
+  });
+
+  // Счётчик тренировок в текущем месяце
+  const monthStart = new Date(calendarYear, calendarMonth, 1).getTime();
+  const monthEnd   = new Date(calendarYear, calendarMonth + 1, 1).getTime();
+  const inMonth = (appData.history || []).filter(h => {
+    const t = new Date(h.date).getTime();
+    return t >= monthStart && t < monthEnd;
+  }).length;
+
+  const statsEl = document.getElementById('calendarStats');
+  if (statsEl) statsEl.textContent = `Тренировок в этом месяце: ${inMonth}`;
+
+  // Первый день месяца (0=Вс, 1=Пн, …) → смещение в сетке с Пн
+  const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+  const offset = (firstDay + 6) % 7;
+  const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+
+  const today = new Date();
+  const todayKey = calendarDateKey(today);
+
+  let html = '';
+  for (let i = 0; i < offset; i++) html += '<div class="calendar-day empty"></div>';
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const d = new Date(calendarYear, calendarMonth, day);
+    const key = calendarDateKey(d);
+    const hasTraining = trainingDates.has(key);
+    const isToday = key === todayKey;
+    const isSelected = key === calendarSelectedDate;
+
+    let cls = 'calendar-day';
+    if (hasTraining) cls += ' has-training';
+    else             cls += ' no-training';
+    if (isToday)     cls += ' is-today';
+    if (isSelected)  cls += ' is-selected';
+
+    html += `<div class="${cls}" onclick="calendarSelectDate('${key}')">${day}</div>`;
+  }
+
+  grid.innerHTML = html;
+
+  if (calendarSelectedDate) renderCalendarDayDetails(calendarSelectedDate);
+  else {
+    const dEl = document.getElementById('calendarDayDetails');
+    if (dEl) dEl.innerHTML = '';
+  }
+}
+
+function renderCalendarDayDetails(dateKey) {
+  const detailsEl = document.getElementById('calendarDayDetails');
+  if (!detailsEl) return;
+
+  const sessions = getSessionsForDate(dateKey);
+  if (sessions.length === 0) { detailsEl.innerHTML = ''; return; }
+
+  const s = sessions[0];
+  const bd = (typeof computeHistoryBreakdown === 'function')
+    ? computeHistoryBreakdown(s)
+    : { baseTonnage: 0, auxTonnage: 0 };
+
+  const fmt = (t) => t >= 1000 ? (t / 1000).toFixed(1) + ' т' : Math.round(t) + ' кг';
+
+  detailsEl.innerHTML = `
+    <div class="calendar-details-card">
+      <div class="calendar-details-title">${escapeHtml(s.dayName || 'Тренировка')}</div>
+      <div class="calendar-details-stats">
+        <div class="calendar-detail-row"><span>КПШ</span><strong>${s.totalReps || 0}</strong></div>
+        <div class="calendar-detail-row"><span>Тоннаж</span><strong>${fmt(s.totalTonnage || 0)}</strong></div>
+        ${(bd.baseTonnage + bd.auxTonnage > 0) ? `
+          <div class="calendar-detail-row"><span>🏆 База</span><strong>${fmt(bd.baseTonnage)}</strong></div>
+          <div class="calendar-detail-row"><span>🔧 Подсобка</span><strong>${fmt(bd.auxTonnage)}</strong></div>
+        ` : ''}
+      </div>
+      <button class="btn-secondary" style="margin-top:12px;padding:10px;font-size:13px;" onclick="openHistoryFromCalendar('${dateKey}')">Открыть детали</button>
+    </div>
+  `;
+}
+
+function calendarPrevMonth() {
+  calendarMonth--;
+  if (calendarMonth < 0) { calendarMonth = 11; calendarYear--; }
+  calendarSelectedDate = null;
+  renderCalendar();
+}
+
+function calendarNextMonth() {
+  calendarMonth++;
+  if (calendarMonth > 11) { calendarMonth = 0; calendarYear++; }
+  calendarSelectedDate = null;
+  renderCalendar();
+}
+
+function calendarSelectDate(dateKey) {
+  if (getSessionsForDate(dateKey).length === 0) {
+    calendarSelectedDate = null;
+    renderCalendar();
+    return;
+  }
+  calendarSelectedDate = (calendarSelectedDate === dateKey) ? null : dateKey;
+  renderCalendar();
+}
+
+function openHistoryFromCalendar(dateKey) {
+  const sessions = appData.history || [];
+  const idx = sessions.findIndex(h => calendarDateKey(new Date(h.date)) === dateKey);
+  if (idx < 0) return;
+  const el = document.getElementById('historyDetails-' + idx);
+  if (!el) return;
+  el.classList.add('open');
+  const item = document.getElementById('history-' + idx);
+  if (item) item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+  // ==================== INIT ====================
 document.addEventListener('DOMContentLoaded', init);
 
 // ← ИСПРАВЛЕНО: flush отложенного облачного сохранения при уходе со страницы
