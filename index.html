@@ -2428,7 +2428,7 @@ function showWorkoutCompleteModal(session) {
         const newWeight = Math.round((ex.sets[0].weight + 2.5) / 2.5) * 2.5;
         suggestions += `
           <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
-            <span style="font-size:13px;">${ex.name}</span>
+            <span style="font-size:13px;">${escapeHtml(ex.name)}</span>
             <span style="font-size:13px;color:var(--accent-green);font-weight:600;">${ex.sets[0].weight} → ${newWeight} кг</span>
           </div>
         `;
@@ -2441,7 +2441,7 @@ function showWorkoutCompleteModal(session) {
     <div style="text-align:center;margin-bottom:16px;">
       <div style="font-size:14px;color:var(--text-secondary);">КПШ: <strong style="color:var(--accent-green);">${session.totalReps}</strong> | Тоннаж: <strong style="color:var(--accent-green);">${session.totalTonnage} кг</strong></div>
     </div>
-       ${suggestions ? `
+    ${suggestions ? `
       <div style="margin-bottom:12px;">
         <div style="font-size:14px;font-weight:600;margin-bottom:8px;">Предложения по прогрессии:</div>
         ${suggestions}
@@ -2449,12 +2449,8 @@ function showWorkoutCompleteModal(session) {
       <button class="btn-primary" onclick="applyProgression()">✅ Применить прибавку</button>
     ` : ''}
     <button class="btn-secondary" onclick="closeModal(); setTimeout(() => shareReport('workout', 0), 250);" style="margin-top:8px;">📤 Отправить отчёт</button>
-      <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
-  
-     `;
-  openModal();
-
-     
+    <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
+  `;
   openModal();
   workoutSession = null;
   selectedWorkoutDay = null;
@@ -2462,8 +2458,6 @@ function showWorkoutCompleteModal(session) {
   renderWorkoutDays();
   setWorkoutView('select');
 }
-
-
 
 function applyProgression() {
   if (!appData.history[0]) return;
@@ -2497,19 +2491,16 @@ function findExerciseInProgram(name) {
 // ==================== PROGRAM TAB ====================
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, m => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": "\'"
   }[m]));
 }
 
-
-
-
-
 function renderProgram() {
   const container = document.getElementById('programList');
+  if (!container) return;
   container.innerHTML = '';
   if (appData.program.length === 0) {
-       container.innerHTML = `<div class="empty-state">
+    container.innerHTML = `<div class="empty-state">
       <svg class="empty-state-svg" viewBox="0 0 64 64" fill="none">
         <rect x="14" y="10" width="36" height="44" rx="5" fill="url(#grad-blue)" fill-opacity="0.15" stroke="url(#grad-blue)" stroke-width="2.5"/>
         <rect x="24" y="6" width="16" height="7" rx="2" fill="url(#grad-blue)"/>
@@ -2575,11 +2566,10 @@ function toggleDayBody(dayIdx) {
 function openAddDayModal() {
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-        <div class="modal-header-row">
+    <div class="modal-header-row">
       <div class="modal-title">Новый тренировочный день</div>
       <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
     </div>
-
     <div class="form-group">
       <label class="form-label">Название</label>
       <input type="text" class="form-input" id="newDayName" placeholder="День 3 — Руки">
@@ -2605,7 +2595,10 @@ function openEditDayModal(dayIdx) {
   const day = appData.program[dayIdx];
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-    <div class="modal-title">Редактировать день</div>
+    <div class="modal-header-row">
+      <div class="modal-title">Редактировать день</div>
+      <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
+    </div>
     <div class="form-group">
       <label class="form-label">Название</label>
       <input type="text" class="form-input" id="editDayName" value="${escapeHtml(day.name)}">
@@ -2642,16 +2635,14 @@ function openAddExerciseModal(dayIdx) {
   currentWeightMode = 'fixed';
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-       <div class="modal-header-row">
+    <div class="modal-header-row">
       <div class="modal-title">Новое упражнение</div>
       <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
     </div>
-
     <div class="form-group"><label class="form-label">Название</label><input type="text" class="form-input" id="newExName" placeholder="Жим лёжа"></div>
     <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="newExSets" value="4" min="1" max="20"></div>
     <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="newExReps" value="5" min="1" max="50"></div>
     <div class="form-group">
-          <div class="form-group">
       <label class="form-label">Режим расчёта веса</label>
       <div class="weight-mode-group">
         <button class="weight-mode-btn active" onclick="setWeightModeUI('fixed', this)">Фиксированный</button>
@@ -2693,8 +2684,8 @@ function addExercise(dayIdx) {
   if (!name) { showToast('Введите название', 'error'); return; }
   const isBaseEl = document.getElementById('newExIsBase');
   const ex = {
-    id: generateId(), name,
-
+    id: generateId(),
+    name,
     sets: parseInt(document.getElementById('newExSets').value) || 4,
     reps: parseInt(document.getElementById('newExReps').value) || 5,
     weightMode: currentWeightMode,
@@ -2716,16 +2707,14 @@ function openEditExerciseModal(dayIdx, exIdx) {
   currentWeightMode = ex.weightMode;
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-        <div class="modal-header-row">
+    <div class="modal-header-row">
       <div class="modal-title">Редактировать упражнение</div>
       <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
     </div>
-
     <div class="form-group"><label class="form-label">Название</label><input type="text" class="form-input" id="editExName" value="${escapeHtml(ex.name)}"></div>
     <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="editExSets" value="${ex.sets}" min="1" max="20"></div>
     <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="editExReps" value="${ex.reps}" min="1" max="50"></div>
     <div class="form-group">
-         <div class="form-group">
       <label class="form-label">Режим расчёта веса</label>
       <div class="weight-mode-group">
         <button class="weight-mode-btn ${ex.weightMode === 'fixed' ? 'active' : ''}" onclick="setWeightModeUIEdit('fixed', this)">Фиксированный</button>
@@ -2776,10 +2765,8 @@ function saveExercise(dayIdx, exIdx) {
     ex.oneRmPercent = parseInt(document.getElementById('editExPercent').value) || 75;
     ex.increment = parseFloat(document.getElementById('editExIncrementP').value) || 2.5;
   }
-
   const editIsBaseEl = document.getElementById('editExIsBase');
   if (editIsBaseEl) ex.isBase = editIsBaseEl.checked;
-
   saveData();
   renderProgram();
   closeModal();
@@ -2803,16 +2790,15 @@ function moveExercise(dayIdx, exIdx, direction) {
   renderProgram();
 }
 
-// ==================== PROGRESS TAB ====================
+// ==================== PROFILE TAB ====================
 function renderProfile() {
   const p = appData.profile;
   document.getElementById('athleteNameDisplay').textContent = p.name || 'Атлет';
-   const height = p.height || 175;
+  const height = p.height || 175;
   const bmi = (p.bodyWeight && height) ? (p.bodyWeight / Math.pow(height / 100, 2)) : 0;
   const bmiStr = bmi > 0 ? ` · ИМТ ${bmi.toFixed(1)}` : '';
   const catPart = p.category ? p.category + ' | ' : '';
-  document.getElementById('athleteCategoryDisplay').textContent =
-    `${catPart}${p.bodyWeight} кг · ${height} см${bmiStr}`;
+  document.getElementById('athleteCategoryDisplay').textContent = `${catPart}${p.bodyWeight} кг · ${height} см${bmiStr}`;
   document.getElementById('recordSquat').textContent = p.records.squat || 0;
   document.getElementById('recordBench').textContent = p.records.bench || 0;
   document.getElementById('recordDeadlift').textContent = p.records.deadlift || 0;
@@ -2824,7 +2810,7 @@ function renderProfile() {
   const dotsLevelEl = document.getElementById('dotsLevel');
   dotsLevelEl.textContent = dotsInfo.level;
   dotsLevelEl.className = 'dots-level ' + dotsInfo.class;
-   document.getElementById('dotsProgressFill').style.width = getDOTSProgress(dots) + '%';
+  document.getElementById('dotsProgressFill').style.width = getDOTSProgress(dots) + '%';
   renderTelegramBadge();
   renderCustomRecords();
   syncWarmupSchemeUI();
@@ -2855,17 +2841,15 @@ function renderTelegramBadge() {
   const header = card.querySelector('.athlete-card-header');
   if (header) header.insertAdjacentElement('afterend', badge);
 }
-// ==================== CUSTOM RECORDS ====================
+
 function renderCustomRecords() {
   const container = document.getElementById('customRecordsList');
   if (!container) return;
-
   const records = appData.profile.customRecords || [];
   if (records.length === 0) {
     container.innerHTML = '<div style="text-align:center;padding:16px;color:var(--text-tertiary);font-size:12px;">Пока нет личных рекордов</div>';
     return;
   }
-
   container.innerHTML = records.map((rec, idx) => `
     <div style="display:flex;align-items:center;gap:6px;padding:10px 12px;background:rgba(0,0,0,0.3);border-radius:var(--radius-xs);margin-bottom:6px;">
       <div style="flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(rec.name || '')}</div>
@@ -2875,20 +2859,16 @@ function renderCustomRecords() {
     </div>
   `).join('');
 }
-// ==================== WARMUP SCHEME (profile tab) ====================
+
 function syncWarmupSchemeUI() {
   const sel = document.getElementById('profileWarmupScheme');
   if (!sel) return;
-
   const scheme = appData.settings.warmupScheme || 'classic';
   sel.value = scheme;
-
   const customInput = document.getElementById('profileCustomWarmupInput');
   if (customInput) customInput.value = appData.settings.customWarmup || '';
-
   const customGroup = document.getElementById('customWarmupGroupProfile');
   if (customGroup) customGroup.style.display = scheme === 'custom' ? 'block' : 'none';
-
   const hint = document.getElementById('warmupSchemeHintProfile');
   if (hint) {
     const hints = {
@@ -2915,17 +2895,16 @@ function onProfileCustomWarmupChange() {
   appData.settings.customWarmup = inp.value.trim();
   saveData();
 }
+
 function openAddCustomRecordModal(editIdx = -1) {
   const isEdit = editIdx >= 0;
   const rec = isEdit ? (appData.profile.customRecords[editIdx] || {}) : { name: '', weight: '' };
-
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
     <div class="modal-header-row">
       <div class="modal-title">${isEdit ? 'Редактировать рекорд' : 'Новый личный рекорд'}</div>
       <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
     </div>
-
     <div class="form-group">
       <label class="form-label">Название упражнения</label>
       <input type="text" class="form-input" id="customRecordName" value="${escapeHtml(rec.name || '')}" placeholder="Жим стоя">
@@ -2945,14 +2924,9 @@ function saveCustomRecord(editIdx) {
   const weight = parseFloat(document.getElementById('customRecordWeight').value) || 0;
   if (!name) { showToast('Введите название', 'error'); return; }
   if (weight <= 0) { showToast('Введите вес', 'error'); return; }
-
   if (!appData.profile.customRecords) appData.profile.customRecords = [];
-
-  if (editIdx >= 0) {
-    appData.profile.customRecords[editIdx] = { name, weight };
-  } else {
-    appData.profile.customRecords.push({ name, weight });
-  }
+  if (editIdx >= 0) appData.profile.customRecords[editIdx] = { name, weight };
+  else appData.profile.customRecords.push({ name, weight });
   saveData();
   renderCustomRecords();
   closeModal();
@@ -2966,12 +2940,16 @@ function deleteCustomRecord(idx) {
   renderCustomRecords();
   showToast('Рекорд удалён');
 }
+
 function openProfileModal() {
   const p = appData.profile;
   currentGender = p.gender || 'male';
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-    <div class="modal-title">Профиль атлета</div>
+    <div class="modal-header-row">
+      <div class="modal-title">Профиль атлета</div>
+      <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
+    </div>
     <div class="form-group"><label class="form-label">Имя</label><input type="text" class="form-input" id="profileName" value="${escapeHtml(p.name || '')}"></div>
     <div class="form-group">
       <label class="form-label">Пол</label>
@@ -2980,11 +2958,9 @@ function openProfileModal() {
         <button class="weight-mode-btn ${p.gender === 'female' ? 'active' : ''}" onclick="setGenderUI('female', this)">Женский</button>
       </div>
     </div>
-       <div class="form-group"><label class="form-label">Собственный вес (кг)</label><input type="number" class="form-input" id="profileBodyWeight" value="${p.bodyWeight || 80}" step="0.1" oninput="previewDOTS()"></div>
+    <div class="form-group"><label class="form-label">Собственный вес (кг)</label><input type="number" class="form-input" id="profileBodyWeight" value="${p.bodyWeight || 80}" step="0.1" oninput="previewDOTS()"></div>
     <div class="form-group"><label class="form-label">Рост (см)</label><input type="number" class="form-input" id="profileHeight" value="${p.height || 175}" step="1" min="100" max="250"></div>
     <div class="form-group"><label class="form-label">Весовая категория</label><input type="text" class="form-input" id="profileCategory" value="${escapeHtml(p.category || '')}" placeholder="напр. 83 кг"></div>
-    <div class="section-divider"></div>
-  
     <div class="section-divider"></div>
     <div style="font-size:14px;font-weight:600;margin-bottom:12px;">Рекорды 1ПМ</div>
     <div class="form-group"><label class="form-label">Присед (кг)</label><input type="number" class="form-input" id="profileSquat" value="${p.records.squat || 0}" step="2.5" oninput="previewDOTS()"></div>
@@ -2997,28 +2973,8 @@ function openProfileModal() {
     <button class="btn-primary" onclick="saveProfile()">Сохранить</button>
     <button class="btn-secondary" onclick="closeModal()">Отмена</button>
   `;
-    openModal();
+  openModal();
   previewDOTS();
-}
-
-function onWarmupSchemeChange() {
-  const sel = document.getElementById('profileWarmupScheme');
-  const group = document.getElementById('customWarmupGroup');
-  if (sel && group) group.style.display = sel.value === 'custom' ? 'block' : 'none';
-  updateWarmupSchemeHint();
-}
-
-function updateWarmupSchemeHint() {
-  const sel = document.getElementById('profileWarmupScheme');
-  const hint = document.getElementById('warmupSchemeHint');
-  if (!sel || !hint) return;
-  const hints = {
-    classic: '🔥 Гриф×10 → 50%×6 → 70%×3 → 85%×1',
-    volume: '🔥 Гриф×10 → 55%×6 → 80%×3',
-    peak: '🔥 Гриф×10 → 40%×6 → 60%×4 → 75%×2 → 90%×1',
-    custom: '🔥 Гриф×10 + ваши шаги из поля ниже'
-  };
-  hint.textContent = hints[sel.value] || '';
 }
 
 let currentGender = 'male';
@@ -3042,26 +2998,18 @@ function previewDOTS() {
 function saveProfile() {
   appData.profile.name = document.getElementById('profileName').value.trim() || 'Атлет';
   appData.profile.gender = currentGender;
-   appData.profile.bodyWeight = parseFloat(document.getElementById('profileBodyWeight').value) || 80;
+  appData.profile.bodyWeight = parseFloat(document.getElementById('profileBodyWeight').value) || 80;
   appData.profile.height = parseFloat(document.getElementById('profileHeight').value) || 175;
   appData.profile.category = document.getElementById('profileCategory').value.trim();
   appData.profile.records.squat = parseFloat(document.getElementById('profileSquat').value) || 0;
   appData.profile.records.bench = parseFloat(document.getElementById('profileBench').value) || 0;
-    appData.profile.records.deadlift = parseFloat(document.getElementById('profileDeadlift').value) || 0;
-
-  // Warmup settings
-   // Warmup settings теперь управляются прямо со вкладки «Профиль»
-  // (onProfileWarmupChange / onProfileCustomWarmupChange) — здесь их не трогаем
-
-  saveData();
-
+  appData.profile.records.deadlift = parseFloat(document.getElementById('profileDeadlift').value) || 0;
   saveData();
   renderProfile();
   closeModal();
   showToast('Профиль сохранён');
 }
-
-// Chart
+// ==================== CHART ====================
 let chartPeriod = 4;
 let chartExercise = 'Присед со штангой';
 
@@ -3171,6 +3119,7 @@ function getChartData() {
 
 function renderChart() {
   const svg = document.getElementById('chartSvg');
+  if (!svg) return;
   const data = getChartData();
   const exNames = {
     'Присед со штангой': 'Присед', 'Жим лёжа': 'Жим лёжа', 'Становая тяга': 'Становая',
@@ -3283,7 +3232,10 @@ function openManualPointModal() {
   const dateStr = defaultDate.toISOString().slice(0, 10);
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-    <div class="modal-title">📌 Стартовая точка прогресса</div>
+    <div class="modal-header-row">
+      <div class="modal-title">📌 Стартовая точка прогресса</div>
+      <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
+    </div>
     <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">Внесите данные, чтобы график был наглядным даже без истории тренировок.</p>
     <div class="form-group"><label class="form-label">Дата</label><input type="date" class="form-input" id="mpDate" value="${dateStr}"></div>
     <div class="form-group">
@@ -3303,7 +3255,7 @@ function openManualPointModal() {
       <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Внесённые точки:</div>
       ${appData.manualPoints.map((mp, i) => `
         <div class="flex-between" style="padding:6px 0;border-bottom:1px solid var(--border);">
-          <span style="font-size:12px;color:var(--text-secondary);">${mp.date} — ${mp.exercise}: ${mp.weight}кг × ${mp.reps}</span>
+          <span style="font-size:12px;color:var(--text-secondary);">${mp.date} — ${escapeHtml(mp.exercise)}: ${mp.weight}кг × ${mp.reps}</span>
           <button class="btn-small" style="color:#FF3B30;padding:4px 8px;font-size:11px;" onclick="deleteManualPoint(${i})">✕</button>
         </div>
       `).join('')}
@@ -3333,10 +3285,12 @@ function deleteManualPoint(index) {
   openManualPointModal();
 }
 
+// ==================== HISTORY ====================
 function renderHistory() {
   const container = document.getElementById('historyList');
+  if (!container) return;
   if (!appData.history || appData.history.length === 0) {
-        container.innerHTML = `<div class="empty-state">
+    container.innerHTML = `<div class="empty-state">
       <svg class="empty-state-svg" viewBox="0 0 64 64" fill="none">
         <polyline points="10,46 22,30 30,38 44,18" stroke="url(#grad-green)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         <circle cx="10" cy="46" r="3" fill="url(#grad-green)"/>
@@ -3354,31 +3308,31 @@ function renderHistory() {
     const date = new Date(h.date);
     const dateStr = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     let detailsHTML = '';
-       if (h.exercises) {
+    if (h.exercises) {
       h.exercises.forEach(ex => {
         if (ex.sets && ex.sets.length > 0) {
           const warmupLine = (ex.warmupSets && ex.warmupSets.length > 0)
             ? `<div class="history-set-row" style="color:var(--text-tertiary);font-style:italic;">🔥 Разминка: ${ex.warmupSets.map(s => `${s.weight}×${s.reps}`).join(' · ')}</div>`
             : '';
           detailsHTML += `<div class="history-exercise-block">
-            <div class="history-exercise-name">${ex.name}</div>
+            <div class="history-exercise-name">${escapeHtml(ex.name)}</div>
             ${warmupLine}
-           ${ex.sets.map((s, si) => {
-  const rpePart = formatRpeLabel(s.rpe);
-  return `<div class="history-set-row"><span style="color:var(--text-tertiary);">${si + 1}.</span> ${s.weight} кг × ${s.reps} повт${rpePart ? ' <span style="color:var(--accent-green);">(' + rpePart + ')</span>' : ''}</div>`;
-}).join('')}
+            ${ex.sets.map((s, si) => {
+              const rpePart = formatRpeLabel(s.rpe);
+              return `<div class="history-set-row"><span style="color:var(--text-tertiary);">${si + 1}.</span> ${s.weight} кг × ${s.reps} повт${rpePart ? ' <span style="color:var(--accent-green);">(' + rpePart + ')</span>' : ''}</div>`;
+            }).join('')}
           </div>`;
         }
       });
     }
-        const bd = computeHistoryBreakdown(h);
+    const bd = computeHistoryBreakdown(h);
 
     return `
       <div class="history-item" id="history-${idx}">
         <div class="history-item-header">
           <div>
             <div class="history-date">${dateStr}</div>
-            <div class="history-title">${h.dayName}</div>
+            <div class="history-title">${escapeHtml(h.dayName)}</div>
           </div>
         </div>
         <div class="history-stats">
@@ -3387,19 +3341,14 @@ function renderHistory() {
           <div class="history-stat">Ср.вес: <span>${h.avgWeight || 0} кг</span></div>
         </div>
         <div class="history-stats" style="margin-top:4px;">
-          <div class="history-stat"><svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none"><path d="M6 3 H14 V8 C14 10.5 12 12 10 12 C8 12 6 10.5 6 8 V3 Z" fill="url(#grad-gold)"/><rect x="9" y="12" width="2" height="3" fill="url(#grad-gold)"/><rect x="7" y="15" width="6" height="2" rx="0.5" fill="url(#grad-gold)"/></svg> База: <span>${fmtTonnage(bd.baseTonnage)}</span> (${bd.baseReps} КПШ)</div>
-          <div class="history-stat"><svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none"><path d="M14 3 C12 3 10.5 4.5 10.5 6.5 C10.5 7 10.6 7.4 10.8 7.8 L4 14.6 C3.6 15 3.6 15.7 4 16.1 C4.4 16.5 5.1 16.5 5.5 16.1 L12.3 9.3 C12.7 9.5 13.2 9.6 13.7 9.6 C15.7 9.6 17.2 8.1 17.2 6.1 L15 6.6 L13.4 5 L15.3 3.1 C14.9 3 14.4 3 14 3 Z" fill="url(#grad-blue)"/></svg> Подсобка: <span>${fmtTonnage(bd.auxTonnage)}</span> (${bd.auxReps} КПШ)</div>
+          <div class="history-stat">🏆 База: <span>${fmtTonnage(bd.baseTonnage)}</span> (${bd.baseReps} КПШ)</div>
+          <div class="history-stat">🔧 Подсобка: <span>${fmtTonnage(bd.auxTonnage)}</span> (${bd.auxReps} КПШ)</div>
         </div>
         <div class="history-actions">
-          <button class="history-action-btn" onclick="toggleHistoryDetails(${idx})"><svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none"><rect x="4" y="3" width="12" height="14" rx="2" stroke="url(#grad-blue)" stroke-width="1.6"/><line x1="7" y1="7" x2="13" y2="7" stroke="url(#grad-blue)" stroke-width="1.5"/><line x1="7" y1="11" x2="13" y2="11" stroke="url(#grad-blue)" stroke-width="1.5"/></svg> Детали</button>
-          <button class="history-action-btn delete" onclick="deleteHistory(${idx})"><svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none"><path d="M4 6 H16 M8 6 V4 H12 V6 M6 6 L7 16 H13 L14 6" stroke="#FF3B30" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> Удалить</button>
+          <button class="history-action-btn" onclick="toggleHistoryDetails(${idx})">📖 Детали</button>
+          <button class="history-action-btn delete" onclick="deleteHistory(${idx})">🗑 Удалить</button>
         </div>
         <div class="history-details" id="historyDetails-${idx}">
-          ${detailsHTML || '<p style="font-size:12px;color:var(--text-tertiary);">Нет данных</p>'}
-          <button class="btn-small" style="width:100%;margin-top:10px;padding:10px;text-align:center;" onclick="shareReport('workout', ${idx})"><svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none"><path d="M3 10 L17 3 L13 17 L9.5 12.5 L3 10 Z" fill="url(#grad-blue)"/></svg> Отчет за тренировку</button>
-        </div>
-
-                <div class="history-details" id="historyDetails-${idx}">
           ${detailsHTML || '<p style="font-size:12px;color:var(--text-tertiary);">Нет данных</p>'}
           <button class="btn-small" style="width:100%;margin-top:10px;padding:10px;text-align:center;" onclick="shareReport('workout', ${idx})">📤 Отчет за тренировку</button>
         </div>
@@ -3517,19 +3466,18 @@ function importData(event) {
     try {
       const imported = JSON.parse(e.target.result);
       if (imported.program) {
-        // ← ИСПРАВЛЕНО: подтверждение + нормализация перед saveData (иначе облако перезапишется молча)
         if (!confirm('Импорт заменит текущие данные (включая облачные). Продолжить?')) {
           event.target.value = '';
           return;
         }
         appData = imported;
         normalizeData();
-        saveData();  // ← ИСПРАВЛЕНО: бампает timestamp + пушит в облако
-          rerenderAll();
-  updateTimerSoundBtn();
-updateCustomTimerPresetUI();
- 
-} else {
+        saveData();
+        rerenderAll();
+        updateTimerSoundBtn();
+        if (typeof updateCustomTimerPresetUI === 'function') updateCustomTimerPresetUI();
+        showToast('Данные импортированы');
+      } else {
         showToast('Неверный формат файла', 'error');
       }
     } catch (err) {
@@ -3539,14 +3487,13 @@ updateCustomTimerPresetUI();
   reader.readAsText(file);
   event.target.value = '';
 }
-// ==================== REPORTS ====================
 
+// ==================== REPORTS ====================
 function formatTonnage(t) {
   if (t >= 1000) return (t / 1000).toFixed(1) + ' т';
   return Math.round(t) + ' кг';
 }
 
-// Агрегация метрик по произвольному диапазону дат [startMs, endMs)
 function aggregateRange(startMs, endMs) {
   const sessions = appData.history.filter(h => {
     const t = new Date(h.date).getTime();
@@ -3596,14 +3543,13 @@ function generateWorkoutReport(session) {
     hour: '2-digit', minute: '2-digit'
   });
 
-    let text = `🏋️ Тренировка: ${session.dayName || 'Тренировка'}\n`;
+  let text = `🏋️ Тренировка: ${session.dayName || 'Тренировка'}\n`;
   text += `📅 ${dateStr}\n\n`;
-   text += `📊 Итоги:\n`;
+  text += `📊 Итоги:\n`;
   text += `• КПШ: ${session.totalReps || 0}\n`;
   text += `• Тоннаж: ${formatTonnage(session.totalTonnage || 0)}\n`;
   text += `• Средний вес: ${(session.avgWeight || 0).toFixed(1)} кг\n`;
 
-  // Разбивка База / Подсобка
   const bd = computeHistoryBreakdown(session);
   const totalT = session.totalTonnage || 0;
   const basePct = totalT > 0 ? Math.round((bd.baseTonnage / totalT) * 100) : 0;
@@ -3620,7 +3566,6 @@ function generateWorkoutReport(session) {
     text += `• КПШ: ${bd.auxReps}\n`;
   }
 
-  // Ср. RPE по тренировке
   let rpeSum = 0, rpeCnt = 0;
   (session.exercises || []).forEach(ex => {
     (ex.sets || []).forEach(s => {
@@ -3631,7 +3576,7 @@ function generateWorkoutReport(session) {
   });
   if (rpeCnt > 0) text += `• Ср. RPE: ${(rpeSum / rpeCnt).toFixed(1)}\n`;
 
-    const exercisesWithSets = (session.exercises || []).filter(ex => ex.sets && ex.sets.length > 0);
+  const exercisesWithSets = (session.exercises || []).filter(ex => ex.sets && ex.sets.length > 0);
   if (exercisesWithSets.length > 0) {
     text += `\n💪 Упражнения:\n`;
     exercisesWithSets.forEach((ex, i) => {
@@ -3651,9 +3596,7 @@ function generateWorkoutReport(session) {
 }
 
 function generateReport(periodType, singleWorkout = null) {
-  if (periodType === 'workout') {
-    return generateWorkoutReport(singleWorkout);
-  }
+  if (periodType === 'workout') return generateWorkoutReport(singleWorkout);
 
   const nowMs = Date.now();
   let cutoffMs, title;
@@ -3672,8 +3615,6 @@ function generateReport(periodType, singleWorkout = null) {
   }
 
   const current = aggregateRange(cutoffMs, nowMs + 1);
-
-  // Диапазон дат в шапке
   const now = new Date();
   let dateRange;
   if (periodType === 'all') {
@@ -3698,12 +3639,11 @@ function generateReport(periodType, singleWorkout = null) {
     return text.trim();
   }
 
-   text += `🏋️ Тренировок: ${current.sessionCount}\n`;
+  text += `🏋️ Тренировок: ${current.sessionCount}\n`;
   text += `• КПШ: ${current.totalReps}\n`;
   text += `• Тоннаж: ${formatTonnage(current.totalTonnage)}\n`;
   text += `• Средний вес: ${current.avgWeight.toFixed(1)} кг\n`;
 
-  // Разбивка База / Подсобка
   const curTotalT = current.totalTonnage || 0;
   const curBasePct = curTotalT > 0 ? Math.round((current.baseTonnage / curTotalT) * 100) : 0;
   const curAuxPct  = curTotalT > 0 ? Math.round((current.auxTonnage  / curTotalT) * 100) : 0;
@@ -3723,7 +3663,6 @@ function generateReport(periodType, singleWorkout = null) {
     if (current.maxDeadlift > 0) text += `• Становая: ${current.maxDeadlift} кг\n`;
   }
 
-  // Только для месячного отчёта — сравнение + DOTS/сумма
   if (periodType === 'month') {
     const prevStart = nowMs - 60 * 24 * 60 * 60 * 1000;
     const prevEnd = nowMs - 30 * 24 * 60 * 60 * 1000;
@@ -3732,26 +3671,15 @@ function generateReport(periodType, singleWorkout = null) {
     text += `\n📈 Сравнение с прошлым месяцем:\n`;
     if (prev.sessionCount > 0) {
       const sessDiff = current.sessionCount - prev.sessionCount;
-      if (sessDiff >= 0) text += `📈 Тренировок: +${sessDiff}\n`;
-      else text += `📉 Тренировок: ${sessDiff}\n`;
+      text += sessDiff >= 0 ? `📈 Тренировок: +${sessDiff}\n` : `📉 Тренировок: ${sessDiff}\n`;
 
-         const tonDiff = current.totalTonnage - prev.totalTonnage;
-      if (tonDiff >= 0) text += `📈 Тоннаж: +${formatTonnage(tonDiff)}\n`;
-      else text += `📉 Тоннаж: −${formatTonnage(Math.abs(tonDiff))}\n`;
+      const tonDiff = current.totalTonnage - prev.totalTonnage;
+      text += tonDiff >= 0 ? `📈 Тоннаж: +${formatTonnage(tonDiff)}\n` : `📉 Тоннаж: −${formatTonnage(Math.abs(tonDiff))}\n`;
 
-      // Сравнение Базы и Подсобки отдельно
       const baseDiff = (current.baseTonnage || 0) - (prev.baseTonnage || 0);
       const auxDiff  = (current.auxTonnage  || 0) - (prev.auxTonnage  || 0);
-      if (baseDiff !== 0) {
-        text += baseDiff > 0
-          ? `🏆 База: +${formatTonnage(baseDiff)}\n`
-          : `🏆 База: −${formatTonnage(Math.abs(baseDiff))}\n`;
-      }
-      if (auxDiff !== 0) {
-        text += auxDiff > 0
-          ? `🔧 Подсобка: +${formatTonnage(auxDiff)}\n`
-          : `🔧 Подсобка: −${formatTonnage(Math.abs(auxDiff))}\n`;
-      }
+      if (baseDiff !== 0) text += baseDiff > 0 ? `🏆 База: +${formatTonnage(baseDiff)}\n` : `🏆 База: −${formatTonnage(Math.abs(baseDiff))}\n`;
+      if (auxDiff !== 0)  text += auxDiff > 0  ? `🔧 Подсобка: +${formatTonnage(auxDiff)}\n` : `🔧 Подсобка: −${formatTonnage(Math.abs(auxDiff))}\n`;
     } else {
       text += `— нет данных за предыдущий месяц\n`;
     }
@@ -3772,7 +3700,6 @@ function generateReport(periodType, singleWorkout = null) {
   return text.trim();
 }
 
-// Универсальная отправка: копирует в буфер + открывает шаринг в Telegram
 async function shareReport(periodType, workoutRef = null) {
   let singleWorkout = null;
   if (periodType === 'workout') {
@@ -3786,14 +3713,13 @@ async function shareReport(periodType, workoutRef = null) {
 
   const reportText = generateReport(periodType, singleWorkout);
 
-  // Копируем в буфер — с fallback для старых WebView
   let copied = false;
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(reportText);
       copied = true;
     }
-  } catch (e) { /* игнорируем, попробуем fallback */ }
+  } catch (e) {}
 
   if (!copied) {
     try {
@@ -3806,15 +3732,14 @@ async function shareReport(periodType, workoutRef = null) {
       document.execCommand('copy');
       document.body.removeChild(ta);
       copied = true;
-    } catch (e) { /* совсем не получилось */ }
+    } catch (e) {}
   }
 
   showToast(copied ? '📋 Отчет скопирован' : '⚠️ Не удалось скопировать');
 
-  // Открываем окно выбора чата в Telegram
   const tg = window.Telegram?.WebApp;
   if (tg && tg.openTelegramLink) {
-    const shareUrl = 'https://t.me/share/url?url='
+    const shareUrl = 'https://t.me'
       + encodeURIComponent('PowerLift Pro')
       + '&text=' + encodeURIComponent(reportText);
     setTimeout(() => {
@@ -3823,10 +3748,11 @@ async function shareReport(periodType, workoutRef = null) {
     }, 300);
   }
 }
+
 // ==================== CALENDAR ====================
 let calendarYear  = new Date().getFullYear();
-let calendarMonth = new Date().getMonth(); // 0..11
-let calendarSelectedDate = null;           // 'YYYY-MM-DD' | null
+let calendarMonth = new Date().getMonth();
+let calendarSelectedDate = null;
 
 function calendarDateKey(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -3844,13 +3770,11 @@ function renderCalendar() {
   const titleEl = document.getElementById('calendarMonthTitle');
   if (titleEl) titleEl.textContent = `${monthNames[calendarMonth]} ${calendarYear}`;
 
-  // Множество тренировочных дат (всего, не только в месяце)
   const trainingDates = new Set();
   (appData.history || []).forEach(h => {
     trainingDates.add(calendarDateKey(new Date(h.date)));
   });
 
-  // Счётчик тренировок в текущем месяце
   const monthStart = new Date(calendarYear, calendarMonth, 1).getTime();
   const monthEnd   = new Date(calendarYear, calendarMonth + 1, 1).getTime();
   const inMonth = (appData.history || []).filter(h => {
@@ -3861,7 +3785,6 @@ function renderCalendar() {
   const statsEl = document.getElementById('calendarStats');
   if (statsEl) statsEl.textContent = `Тренировок в этом месяце: ${inMonth}`;
 
-  // Первый день месяца (0=Вс, 1=Пн, …) → смещение в сетке с Пн
   const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
   const offset = (firstDay + 6) % 7;
   const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
@@ -3961,7 +3884,8 @@ function openHistoryFromCalendar(dateKey) {
   const item = document.getElementById('history-' + idx);
   if (item) item.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
-  // ==================== ONBOARDING ====================
+
+// ==================== ONBOARDING ====================
 let onboardingStep = 0;
 
 function initOnboarding() {
@@ -4002,10 +3926,13 @@ function onboardingSkip() {
   if (overlay) overlay.classList.remove('active');
 }
 
-  // ==================== INIT ====================
-document.addEventListener('DOMContentLoaded', init);
+// ==================== INIT ====================
+document.addEventListener('DOMContentLoaded', () => {
+  init();
+  if (typeof updateCustomTimerPresetUI === 'function') updateCustomTimerPresetUI();
+  initOnboarding();
+});
 
-// ← ИСПРАВЛЕНО: flush отложенного облачного сохранения при уходе со страницы
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && cloudStorageSupported) {
     if (cloudSaveTimer) {
@@ -4018,4 +3945,3 @@ document.addEventListener('visibilitychange', () => {
 </script>
 </body>
 </html>
-
