@@ -3957,6 +3957,47 @@ function openHistoryFromCalendar(dateKey) {
   const item = document.getElementById('history-' + idx);
   if (item) item.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
+  // ==================== ONBOARDING ====================
+let onboardingStep = 0;
+
+function initOnboarding() {
+  if ((appData.history && appData.history.length > 0) || localStorage.getItem('plpro_onboarded')) return;
+  const overlay = document.getElementById('onboardingOverlay');
+  if (!overlay) return;
+  onboardingStep = 0;
+  renderOnboardingSlide();
+  overlay.classList.add('active');
+}
+
+function renderOnboardingSlide() {
+  document.querySelectorAll('.onboarding-slide').forEach((el, i) => {
+    el.classList.toggle('active', i === onboardingStep);
+  });
+  const dotsEl = document.getElementById('onboardingDots');
+  if (dotsEl) {
+    dotsEl.innerHTML = [0, 1, 2].map(i =>
+      `<div class="onboarding-dot ${i === onboardingStep ? 'active' : ''}"></div>`
+    ).join('');
+  }
+  const nextBtn = document.getElementById('onboardingNext');
+  if (nextBtn) nextBtn.textContent = onboardingStep === 2 ? 'Погнали в зал!' : 'Далее';
+}
+
+function onboardingNext() {
+  if (onboardingStep < 2) {
+    onboardingStep++;
+    renderOnboardingSlide();
+  } else {
+    onboardingSkip();
+  }
+}
+
+function onboardingSkip() {
+  try { localStorage.setItem('plpro_onboarded', '1'); } catch (e) {}
+  const overlay = document.getElementById('onboardingOverlay');
+  if (overlay) overlay.classList.remove('active');
+}
+
   // ==================== INIT ====================
 document.addEventListener('DOMContentLoaded', init);
 
