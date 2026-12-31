@@ -408,7 +408,17 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   </div>
   <div class="stats-bar" id="workoutStatsBar">
     <div class="stat-chip"><div class="stat-chip-label">КПШ</div><div class="stat-chip-value" id="totalReps">0</div></div>
-    <div class="stat-chip"><div class="stat-chip-label">Тоннаж</div><div class="stat-chip-value blue" id="totalTonnage">0 кг</div></div>
+      <div class="stat-chip"><div class="stat-chip-label">Тоннаж</div><div class="stat-chip-value blue" id="totalTonnage">0 кг</div></div>
+    <div class="stat-chip">
+      <div class="stat-chip-label">🏆 База</div>
+      <div class="stat-chip-value" id="baseTonnage" style="font-size:15px;">0 кг</div>
+      <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;" id="baseReps">0 КПШ</div>
+    </div>
+    <div class="stat-chip">
+      <div class="stat-chip-label">🔧 Подсобка</div>
+      <div class="stat-chip-value blue" id="auxTonnage" style="font-size:15px;">0 кг</div>
+      <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;" id="auxReps">0 КПШ</div>
+    </div>
     <div class="stat-chip"><div class="stat-chip-label">Ср. вес</div><div class="stat-chip-value" id="avgWeight">0 кг</div></div>
         <div class="stat-chip">
       <div class="stat-chip-label">Подходы</div>
@@ -1077,6 +1087,48 @@ function autoGenerateWarmup(exIdx) {
   renderWorkoutContent();
   showToast(`Сгенерировано ${newWarmups.length} разминочных подходов`);
 }
+// ==================== BASE / AUX EXERCISES ====================
+
+// Базовое движение (СБД: Присед / Жим лёжа / Становая).
+// Если ex.isBase задан явно (true/false) — уважаем выбор пользователя.
+// Если undefined/null — автоопределение по названию.
+function isBaseExercise(ex) {
+  if (!ex) return false;
+  if (ex.isBase !== undefined && ex.isBase !== null) return !!ex.isBase;
+
+  const n = (ex.name || '').toLowerCase();
+  if (!n) return false;
+
+  // Присед (кроме фронтальных)
+  if (n.includes('присед') && !n.includes('фронтальн')) return true;
+  // Жим лёжа (кроме стоя/сидя/гантелей/французского)
+  if ((n.includes('жим лёжа') || n.includes('жим лежа')) &&
+      !n.includes('стоя') && !n.includes('сидя') &&
+      !n.includes('гантел') && !n.includes('француз')) return true;
+  // Становая / тяга станов / сумо
+  if (n.includes('становая') || n.includes('тяга станов') || n.includes('сумо')) return true;
+
+  return false;
+}
+
+function fmtTonnage(t) {
+  if (t >= 1000) return (t / 1000).toFixed(1) + ' т';
+  return Math.round(t) + ' кг';
+}
+
+// Разбивка одной тренировки из истории на Базу / Подсобку
+function computeHistoryBreakdown(h) {
+  let baseTonnage = 0, baseReps = 0, auxTonnage = 0, auxReps = 0;
+  (h.exercises || []).forEach(ex => {
+    const isB = isBaseExercise(ex);
+    (ex.sets || []).forEach(s => {
+      const t = (s.weight || 0) * (s.reps || 0);
+      if (isB) { baseTonnage += t; baseReps += (s.reps || 0); }
+      else     { auxTonnage  += t; auxReps  += (s.reps || 0); }
+    });
+  });
+  return { baseTonnage, baseReps, auxTonnage, auxReps };
+}  
 // ==================== DOTS CALCULATION ====================
 function calculateDOTS(gender, bodyWeight, total) {
   if (!bodyWeight || bodyWeight <= 0 || !total || total <= 0) return 0;
@@ -1221,7 +1273,8 @@ function startWorkoutSession(dayIndex) {
     exercises: day.exercises.map(ex => {
       const weight = calculateExerciseWeight(ex);
       return {
-                exerciseId: ex.id, name: ex.name, targetReps: ex.reps, targetWeight: weight,
+        exerciseId: ex.id, name: ex.name, targetReps: ex.reps, targetWeight: weight,
+        isBase: isBaseExercise(ex),
         warmupSets: [],
         sets: Array.from({length: ex.sets}, () => ({
           weight: weight,
@@ -1394,10 +1447,20 @@ function incrementExerciseWeight(exIdx) {
 function updateWorkoutStats() {
   if (!workoutSession) return;
   let totalReps = 0, totalTonnage = 0, totalSetsDone = 0, totalSetsAll = 0;
+  let baseTonnage = 0, baseReps = 0, auxTonnage = 0, auxReps = 0;
+
   workoutSession.exercises.forEach(ex => {
+    const isB = isBaseExercise(ex);
     ex.sets.forEach(s => {
       totalSetsAll++;
-      if (s.completed) { totalSetsDone++; totalReps += s.reps; totalTonnage += s.weight * s.reps; }
+      if (s.completed) {
+        totalSetsDone++;
+        totalReps += s.reps;
+        const t = s.weight * s.reps;
+        totalTonnage += t;
+        if (isB) { baseTonnage += t; baseReps += s.reps; }
+        else     { auxTonnage  += t; auxReps  += s.reps; }
+      }
     });
   });
   document.getElementById('totalReps').textContent = totalReps;
@@ -1417,6 +1480,21 @@ function updateWorkoutStats() {
   });
   const avgRpeEl = document.getElementById('avgRpe');
   if (avgRpeEl) avgRpeEl.textContent = rpeCnt > 0 ? (rpeSum / rpeCnt).toFixed(1) : '—';
+
+  // Base / Aux chips
+  const fmtT = (t) => t >= 1000 ? (t / 1000).toFixed(1) + ' т' : Math.round(t) + ' кг';
+  const basePct = totalTonnage > 0 ? Math.round((baseTonnage / totalTonnage) * 100) : 0;
+  const auxPct  = totalTonnage > 0 ? Math.round((auxTonnage  / totalTonnage) * 100) : 0;
+
+  const baseTonnageEl = document.getElementById('baseTonnage');
+  if (baseTonnageEl) baseTonnageEl.textContent = `${fmtT(baseTonnage)} (${basePct}%)`;
+  const baseRepsEl = document.getElementById('baseReps');
+  if (baseRepsEl) baseRepsEl.textContent = baseReps + ' КПШ';
+
+  const auxTonnageEl = document.getElementById('auxTonnage');
+  if (auxTonnageEl) auxTonnageEl.textContent = `${fmtT(auxTonnage)} (${auxPct}%)`;
+  const auxRepsEl = document.getElementById('auxReps');
+  if (auxRepsEl) auxRepsEl.textContent = auxReps + ' КПШ';
 }
 
 function finishWorkout() {
@@ -1426,9 +1504,10 @@ function finishWorkout() {
     id: generateId(),
     date: new Date().toISOString(),
     dayName: workoutSession.dayName,
-      exercises: workoutSession.exercises.map(ex => ({
+         exercises: workoutSession.exercises.map(ex => ({
       name: ex.name,
       targetReps: ex.targetReps,
+      isBase: !!ex.isBase,
       // Только выполненные разминочные; в статистику/прогрессию они не идут
       warmupSets: (ex.warmupSets || []).filter(s => s.completed).map(s => ({ weight: s.weight, reps: s.reps })),
       sets: ex.sets.filter(s => s.completed).map(s => ({
@@ -1657,11 +1736,19 @@ function openAddExerciseModal(dayIdx) {
     <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="newExSets" value="4" min="1" max="20"></div>
     <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="newExReps" value="5" min="1" max="50"></div>
     <div class="form-group">
+          <div class="form-group">
       <label class="form-label">Режим расчёта веса</label>
       <div class="weight-mode-group">
         <button class="weight-mode-btn active" onclick="setWeightModeUI('fixed', this)">Фиксированный</button>
         <button class="weight-mode-btn" onclick="setWeightModeUI('percent', this)">% от 1ПМ</button>
       </div>
+    </div>
+    <div class="form-group">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600;color:var(--text-primary);">
+        <input type="checkbox" id="newExIsBase" style="width:20px;height:20px;accent-color:#A6FF00;">
+        <span>🏆 Базовое движение (Присед / Жим / Тяга)</span>
+      </label>
+      <div style="font-size:11px;color:var(--text-tertiary);margin-top:6px;">Учитывается отдельно в статистике СБД и отчётах</div>
     </div>
     <div id="fixedWeightFields">
       <div class="form-group"><label class="form-label">Рабочий вес (кг)</label><input type="number" class="form-input" id="newExWeight" value="60" step="2.5" min="0"></div>
@@ -1691,13 +1778,17 @@ function addExercise(dayIdx) {
   if (!name) { showToast('Введите название', 'error'); return; }
   const ex = {
     id: generateId(), name,
+      const isBaseEl = document.getElementById('newExIsBase');
+  const ex = {
+    id: generateId(), name,
     sets: parseInt(document.getElementById('newExSets').value) || 4,
     reps: parseInt(document.getElementById('newExReps').value) || 5,
     weightMode: currentWeightMode,
     fixedWeight: currentWeightMode === 'fixed' ? parseFloat(document.getElementById('newExWeight').value) || 0 : 0,
     increment: parseFloat(currentWeightMode === 'fixed' ? document.getElementById('newExIncrement').value : document.getElementById('newExIncrementP').value) || 2.5,
     oneRmPercent: currentWeightMode === 'percent' ? parseInt(document.getElementById('newExPercent').value) || 75 : 75,
-    oneRm: currentWeightMode === 'percent' ? parseFloat(document.getElementById('newExOneRm').value) || 100 : 0
+    oneRm: currentWeightMode === 'percent' ? parseFloat(document.getElementById('newExOneRm').value) || 100 : 0,
+    isBase: isBaseEl ? isBaseEl.checked : false
   };
   appData.program[dayIdx].exercises.push(ex);
   saveData();
@@ -1716,11 +1807,19 @@ function openEditExerciseModal(dayIdx, exIdx) {
     <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="editExSets" value="${ex.sets}" min="1" max="20"></div>
     <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="editExReps" value="${ex.reps}" min="1" max="50"></div>
     <div class="form-group">
+         <div class="form-group">
       <label class="form-label">Режим расчёта веса</label>
       <div class="weight-mode-group">
         <button class="weight-mode-btn ${ex.weightMode === 'fixed' ? 'active' : ''}" onclick="setWeightModeUIEdit('fixed', this)">Фиксированный</button>
         <button class="weight-mode-btn ${ex.weightMode === 'percent' ? 'active' : ''}" onclick="setWeightModeUIEdit('percent', this)">% от 1ПМ</button>
       </div>
+    </div>
+    <div class="form-group">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600;color:var(--text-primary);">
+        <input type="checkbox" id="editExIsBase" ${isBaseExercise(ex) ? 'checked' : ''} style="width:20px;height:20px;accent-color:#A6FF00;">
+        <span>🏆 Базовое движение (Присед / Жим / Тяга)</span>
+      </label>
+      <div style="font-size:11px;color:var(--text-tertiary);margin-top:6px;">Учитывается отдельно в статистике СБД и отчётах</div>
     </div>
     <div id="editFixedFields" style="display:${ex.weightMode === 'fixed' ? 'block' : 'none'};">
       <div class="form-group"><label class="form-label">Рабочий вес (кг)</label><input type="number" class="form-input" id="editExWeight" value="${ex.fixedWeight}" step="2.5" min="0"></div>
@@ -1759,6 +1858,10 @@ function saveExercise(dayIdx, exIdx) {
     ex.oneRmPercent = parseInt(document.getElementById('editExPercent').value) || 75;
     ex.increment = parseFloat(document.getElementById('editExIncrementP').value) || 2.5;
   }
+
+  const editIsBaseEl = document.getElementById('editExIsBase');
+  if (editIsBaseEl) ex.isBase = editIsBaseEl.checked;
+
   saveData();
   renderProgram();
   closeModal();
@@ -2236,6 +2339,8 @@ function renderHistory() {
         }
       });
     }
+        const bd = computeHistoryBreakdown(h);
+
     return `
       <div class="history-item" id="history-${idx}">
         <div class="history-item-header">
@@ -2248,6 +2353,10 @@ function renderHistory() {
           <div class="history-stat">КПШ: <span>${h.totalReps || 0}</span></div>
           <div class="history-stat">Тоннаж: <span>${h.totalTonnage || 0} кг</span></div>
           <div class="history-stat">Ср.вес: <span>${h.avgWeight || 0} кг</span></div>
+        </div>
+        <div class="history-stats" style="margin-top:4px;">
+          <div class="history-stat">🏆 База: <span>${fmtTonnage(bd.baseTonnage)}</span> (${bd.baseReps} КПШ)</div>
+          <div class="history-stat">🔧 Подсобка: <span>${fmtTonnage(bd.auxTonnage)}</span> (${bd.auxReps} КПШ)</div>
         </div>
         <div class="history-actions">
           <button class="history-action-btn" onclick="toggleHistoryDetails(${idx})">📖 Детали</button>
@@ -2405,15 +2514,21 @@ function aggregateRange(startMs, endMs) {
   });
 
   let totalReps = 0, totalTonnage = 0;
+  let baseTonnage = 0, baseReps = 0, auxTonnage = 0, auxReps = 0;
   let maxSquat = 0, maxBench = 0, maxDeadlift = 0;
 
   sessions.forEach(h => {
     totalReps += h.totalReps || 0;
     totalTonnage += h.totalTonnage || 0;
     (h.exercises || []).forEach(ex => {
+      const isB = isBaseExercise(ex);
       const n = (ex.name || '').toLowerCase();
       (ex.sets || []).forEach(s => {
         const w = s.weight || 0;
+        const r = s.reps || 0;
+        const t = w * r;
+        if (isB) { baseTonnage += t; baseReps += r; }
+        else     { auxTonnage  += t; auxReps  += r; }
         if (n.includes('присед') && w > maxSquat) maxSquat = w;
         if (n.includes('жим') && !n.includes('стоя') && !n.includes('фронт') && w > maxBench) maxBench = w;
         if (n.includes('станов') && w > maxDeadlift) maxDeadlift = w;
@@ -2426,6 +2541,8 @@ function aggregateRange(startMs, endMs) {
     totalReps,
     totalTonnage,
     avgWeight: totalReps > 0 ? totalTonnage / totalReps : 0,
+    baseTonnage, baseReps,
+    auxTonnage, auxReps,
     maxSquat, maxBench, maxDeadlift
   };
 }
@@ -2441,10 +2558,27 @@ function generateWorkoutReport(session) {
 
     let text = `🏋️ Тренировка: ${session.dayName || 'Тренировка'}\n`;
   text += `📅 ${dateStr}\n\n`;
-  text += `📊 Итоги:\n`;
+   text += `📊 Итоги:\n`;
   text += `• КПШ: ${session.totalReps || 0}\n`;
   text += `• Тоннаж: ${formatTonnage(session.totalTonnage || 0)}\n`;
   text += `• Средний вес: ${(session.avgWeight || 0).toFixed(1)} кг\n`;
+
+  // Разбивка База / Подсобка
+  const bd = computeHistoryBreakdown(session);
+  const totalT = session.totalTonnage || 0;
+  const basePct = totalT > 0 ? Math.round((bd.baseTonnage / totalT) * 100) : 0;
+  const auxPct  = totalT > 0 ? Math.round((bd.auxTonnage  / totalT) * 100) : 0;
+  if (bd.baseTonnage > 0 || bd.auxTonnage > 0) {
+    text += `\n🏆 База:\n`;
+    text += `• Тоннаж: ${formatTonnage(bd.baseTonnage)} (${basePct}%)\n`;
+    text += `• КПШ: ${bd.baseReps}\n`;
+    if (bd.baseReps > 0) {
+      text += `• Ср. вес: ${(bd.baseTonnage / bd.baseReps).toFixed(1)} кг\n`;
+    }
+    text += `\n🔧 Подсобка:\n`;
+    text += `• Тоннаж: ${formatTonnage(bd.auxTonnage)} (${auxPct}%)\n`;
+    text += `• КПШ: ${bd.auxReps}\n`;
+  }
 
   // Ср. RPE по тренировке
   let rpeSum = 0, rpeCnt = 0;
@@ -2524,10 +2658,23 @@ function generateReport(periodType, singleWorkout = null) {
     return text.trim();
   }
 
-  text += `🏋️ Тренировок: ${current.sessionCount}\n`;
+   text += `🏋️ Тренировок: ${current.sessionCount}\n`;
   text += `• КПШ: ${current.totalReps}\n`;
   text += `• Тоннаж: ${formatTonnage(current.totalTonnage)}\n`;
   text += `• Средний вес: ${current.avgWeight.toFixed(1)} кг\n`;
+
+  // Разбивка База / Подсобка
+  const curTotalT = current.totalTonnage || 0;
+  const curBasePct = curTotalT > 0 ? Math.round((current.baseTonnage / curTotalT) * 100) : 0;
+  const curAuxPct  = curTotalT > 0 ? Math.round((current.auxTonnage  / curTotalT) * 100) : 0;
+  if (current.baseTonnage > 0 || current.auxTonnage > 0) {
+    text += `\n🏆 Нагрузка в базе:\n`;
+    text += `• Тоннаж: ${formatTonnage(current.baseTonnage)} (${curBasePct}%)\n`;
+    text += `• КПШ: ${current.baseReps}\n`;
+    text += `\n🔧 Нагрузка в подсобке:\n`;
+    text += `• Тоннаж: ${formatTonnage(current.auxTonnage)} (${curAuxPct}%)\n`;
+    text += `• КПШ: ${current.auxReps}\n`;
+  }
 
   if (current.maxSquat > 0 || current.maxBench > 0 || current.maxDeadlift > 0) {
     text += `\n💪 Топ-веса:\n`;
@@ -2548,9 +2695,23 @@ function generateReport(periodType, singleWorkout = null) {
       if (sessDiff >= 0) text += `📈 Тренировок: +${sessDiff}\n`;
       else text += `📉 Тренировок: ${sessDiff}\n`;
 
-      const tonDiff = current.totalTonnage - prev.totalTonnage;
+         const tonDiff = current.totalTonnage - prev.totalTonnage;
       if (tonDiff >= 0) text += `📈 Тоннаж: +${formatTonnage(tonDiff)}\n`;
       else text += `📉 Тоннаж: −${formatTonnage(Math.abs(tonDiff))}\n`;
+
+      // Сравнение Базы и Подсобки отдельно
+      const baseDiff = (current.baseTonnage || 0) - (prev.baseTonnage || 0);
+      const auxDiff  = (current.auxTonnage  || 0) - (prev.auxTonnage  || 0);
+      if (baseDiff !== 0) {
+        text += baseDiff > 0
+          ? `🏆 База: +${formatTonnage(baseDiff)}\n`
+          : `🏆 База: −${formatTonnage(Math.abs(baseDiff))}\n`;
+      }
+      if (auxDiff !== 0) {
+        text += auxDiff > 0
+          ? `🔧 Подсобка: +${formatTonnage(auxDiff)}\n`
+          : `🔧 Подсобка: −${formatTonnage(Math.abs(auxDiff))}\n`;
+      }
     } else {
       text += `— нет данных за предыдущий месяц\n`;
     }
