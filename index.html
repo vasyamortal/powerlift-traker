@@ -598,7 +598,172 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   color: var(--text-primary);
   font-weight: 700;
 }
+/* ===== Premium visuals ===== */
+.exercise-card,
+.athlete-card,
+.chart-container,
+.calendar-container,
+.stat-chip,
+.calc-section,
+.program-day-card,
+.history-item {
+  background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 10px 25px rgba(0,0,0,0.45);
+  border: 1px solid rgba(255,255,255,0.06);
+}
 
+.btn-primary {
+  box-shadow: 0 4px 20px rgba(0,212,255,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+  transition: all 0.2s, box-shadow 0.2s;
+}
+.btn-primary:active {
+  box-shadow: 0 2px 10px rgba(0,212,255,0.4), inset 0 1px 0 rgba(255,255,255,0.25);
+}
+
+/* ===== Progress ring (during workout) ===== */
+.progress-ring {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 15px rgba(0,0,0,0.35);
+  backdrop-filter: blur(15px);
+  animation: fadeIn 0.3s ease;
+}
+.progress-ring-svg { width: 44px; height: 44px; flex-shrink: 0; }
+.progress-ring-info { flex: 1; min-width: 0; }
+.progress-ring-label {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.progress-ring-value {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--accent-green);
+  margin-top: 2px;
+}
+
+/* ===== Quick start card ===== */
+.quick-start {
+  margin: 20px 0;
+  padding: 26px 20px;
+  background: linear-gradient(135deg, rgba(0,212,255,0.14) 0%, rgba(166,255,0,0.08) 100%);
+  border: 1px solid rgba(166,255,0,0.3);
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.12),
+    0 10px 25px rgba(0,0,0,0.45),
+    0 0 30px rgba(166,255,0,0.15);
+  text-align: center;
+  animation: fadeIn 0.4s ease;
+}
+.quick-start-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 8px;
+}
+.quick-start-title {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 18px;
+  background: var(--accent-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.25;
+}
+.quick-start-btn { font-size: 17px; padding: 18px; }
+
+/* ===== Onboarding ===== */
+.onboarding-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 5000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.onboarding-overlay.active { display: flex; }
+.onboarding-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-active);
+  border-radius: var(--radius);
+  padding: 28px 22px 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.12),
+    0 20px 40px rgba(0,0,0,0.6),
+    0 0 40px rgba(166,255,0,0.12);
+  text-align: center;
+  animation: fadeIn 0.35s ease;
+}
+.onboarding-slide { display: none; }
+.onboarding-slide.active { display: block; animation: fadeIn 0.3s ease; }
+.onboarding-emoji {
+  font-size: 56px;
+  margin-bottom: 16px;
+  filter: drop-shadow(0 0 12px rgba(166,255,0,0.5));
+  line-height: 1;
+}
+.onboarding-title {
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 10px;
+  letter-spacing: -0.3px;
+}
+.onboarding-text {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+  margin-bottom: 22px;
+}
+.onboarding-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.onboarding-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  transition: all 0.25s;
+}
+.onboarding-dot.active {
+  background: var(--accent-green);
+  width: 22px;
+  border-radius: 4px;
+  box-shadow: 0 0 8px rgba(166,255,0,0.5);
+}
+.onboarding-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.onboarding-skip {
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 8px;
+  font-weight: 600;
+}
+.onboarding-skip:active { color: var(--text-secondary); }
 </style>
 </head>
 <body>
@@ -944,7 +1109,31 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
     <div id="modalBody"></div>
   </div>
 </div>
-
+<!-- Onboarding overlay -->
+<div class="onboarding-overlay" id="onboardingOverlay">
+  <div class="onboarding-card">
+    <div class="onboarding-slide active" data-slide="0">
+      <div class="onboarding-emoji">✓</div>
+      <div class="onboarding-title">Жми галочки в подходах</div>
+      <div class="onboarding-text">Отмечай выполненные подходы — приложение само посчитает тоннаж, КПШ, средний вес и RPE.</div>
+    </div>
+    <div class="onboarding-slide" data-slide="1">
+      <div class="onboarding-emoji">⏱️</div>
+      <div class="onboarding-title">Таймер отдыха включится сам</div>
+      <div class="onboarding-text">После каждого подхода — обратный отсчёт. Готово — таймер пикнет и завибрирует.</div>
+    </div>
+    <div class="onboarding-slide" data-slide="2">
+      <div class="onboarding-emoji">📈</div>
+      <div class="onboarding-title">Смотри графики и отправляй отчёты</div>
+      <div class="onboarding-text">История, прогресс, календарь и красивые отчёты для чата — всё на вкладке «Прогресс».</div>
+    </div>
+    <div class="onboarding-dots" id="onboardingDots"></div>
+    <div class="onboarding-actions">
+      <button class="btn-primary" id="onboardingNext" onclick="onboardingNext()">Далее</button>
+      <button class="onboarding-skip" onclick="onboardingSkip()">Пропустить</button>
+    </div>
+  </div>
+</div>
 <script>
 // ==================== TELEGRAM WEB APP ====================
 let telegramUser = null;
@@ -988,7 +1177,18 @@ function initTelegram() {
 function getStorageKey() {
   return 'powerlift_data_' + telegramUserId;
 }
-
+// ==================== HAPTIC FEEDBACK ====================
+function haptic(type = 'light', isNotification = false) {
+  try {
+    const hf = window.Telegram?.WebApp?.HapticFeedback;
+    if (!hf) return;
+    if (isNotification) {
+      hf.notificationOccurred(type === 'success' ? 'success' : type);
+    } else {
+      hf.impactOccurred(type);
+    }
+  } catch (e) { /* тихо игнорируем, вибрация — не критично */ }
+}
 // ---------- CloudStorage promise wrappers с таймаутом ----------
 const CLOUD_TIMEOUT_MS = 5000;
 
