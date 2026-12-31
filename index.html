@@ -448,12 +448,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   filter: none;
   opacity: 0.5;
 }
-<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
-  <div class="modal" id="modalContent">
-    <div class="modal-handle"></div>
-    <div id="modalBody"></div>
-  </div>
-</div>
+
   /* ===== Calendar ===== */
 .calendar-container {
   background: var(--bg-card);
@@ -603,7 +598,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   color: var(--text-primary);
   font-weight: 700;
 }
-<div class="toast" id="toast"></div>
+
 </style>
 </head>
 <body>
@@ -942,6 +937,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
     </svg>
     <span class="nav-label">Калькулятор</span>
   </button>
+</div>
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal" id="modalContent">
+    <div class="modal-handle"></div>
+    <div id="modalBody"></div>
+  </div>
 </div>
 
 <script>
