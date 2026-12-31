@@ -2047,7 +2047,10 @@ function setWorkoutView(mode) {
   if (act) act.style.display = mode === 'active' ? 'block' : 'none';
 }
 
-function renderWorkoutDays() {
+  renderWorkoutContent();
+  document.getElementById('finishWorkoutBtn').style.display = 'block';
+} // 👈 до этой скобки включительно
+
   const container = document.getElementById('workoutSelectScreen');
   if (!container) return;
 
@@ -2442,8 +2445,11 @@ function showWorkoutCompleteModal(session) {
       <button class="btn-primary" onclick="applyProgression()">✅ Применить прибавку</button>
     ` : ''}
     <button class="btn-secondary" onclick="closeModal(); setTimeout(() => shareReport('workout', 0), 250);" style="margin-top:8px;">📤 Отправить отчёт</button>
-    <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
-  `;
+      <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
+  
+     `;
+  openModal();
+
      
   openModal();
   workoutSession = null;
@@ -2487,7 +2493,7 @@ function findExerciseInProgram(name) {
 // ==================== PROGRAM TAB ====================
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, m => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '''
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[m]));
 }
 
