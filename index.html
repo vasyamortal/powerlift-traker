@@ -294,7 +294,26 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; cursor: pointer; transition: all 0.2s; border: none; background: none; color: var(--text-tertiary); }
 .nav-item.active { color: var(--accent-green); }
 .nav-icon { font-size: 22px; }
-.nav-label { font-size: 10px; font-weight: 600; }
+.nav-label { font-size: 9.5px; font-weight: 600; }
+
+/* Timer sound button */
+.timer-sound-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 15px;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  padding: 0;
+}
+.timer-sound-btn:active { transform: scale(0.9); }
+.timer-sound-btn.off { color: var(--text-tertiary); opacity: 0.55; }
 .tab-content { display: none; }
 .tab-content.active { display: block; }
 .weight-mode-group { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -395,9 +414,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   <div class="day-selector no-scroll" id="workoutDaySelector"></div>
   <div class="rest-timer" id="restTimer">
     <div class="rest-timer-display" id="timerDisplay">0:00</div>
-    <div class="timer-controls">
+       <div class="timer-controls">
       <button class="timer-ctrl-btn start" id="timerStartBtn" onclick="toggleTimer()">▶</button>
       <button class="timer-ctrl-btn stop" onclick="resetTimer()">↺</button>
+      <button class="timer-sound-btn" id="timerSoundBtn" onclick="toggleTimerSound()" title="Звук таймера">🔊</button>
     </div>
     <div style="display:flex;gap:4px;flex-wrap:wrap;flex:1;">
       <button class="rest-btn" onclick="setTimer(90)">1:30</button>
@@ -455,31 +475,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 
 <div class="tab-content" id="tab-progress">
   <div class="content">
-    <div class="athlete-card" id="athleteCard">
-      <div class="athlete-card-header">
-        <div>
-          <div class="athlete-name" id="athleteNameDisplay">Атлет</div>
-          <div class="athlete-category" id="athleteCategoryDisplay">—</div>
-        </div>
-        <button class="btn-small" onclick="openProfileModal()">✏️</button>
-      </div>
-      <div class="athlete-records">
-        <div class="record-item"><div class="record-label">Присед</div><div class="record-value" id="recordSquat">0</div></div>
-        <div class="record-item"><div class="record-label">Жим</div><div class="record-value" id="recordBench">0</div></div>
-        <div class="record-item"><div class="record-label">Становая</div><div class="record-value" id="recordDeadlift">0</div></div>
-      </div>
-      <div class="total-sum">
-        <div class="total-sum-label">Сумма троеборья</div>
-        <div class="total-sum-value" id="totalSum">0 кг</div>
-      </div>
-      <div class="dots-score">
-        <div class="dots-label">Коэффициент DOTS</div>
-        <div class="dots-value" id="dotsValue">0</div>
-        <div class="dots-level" id="dotsLevel">—</div>
-        <div class="dots-progress"><div class="dots-progress-fill" id="dotsProgressFill" style="width:0%"></div></div>
-        <div class="dots-progress-labels"><span>300</span><span>400</span><span>500+</span></div>
-      </div>
-    </div>
+    
 
     <div class="chart-container">
       <div class="chart-header">
@@ -526,7 +522,62 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
     </div>
   </div>
 </div>
+<!-- Tab: Profile -->
+<div class="tab-content" id="tab-profile">
+  <div class="content">
+    <div class="athlete-card" id="athleteCard">
+      <div class="athlete-card-header">
+        <div>
+          <div class="athlete-name" id="athleteNameDisplay">Атлет</div>
+          <div class="athlete-category" id="athleteCategoryDisplay">—</div>
+        </div>
+        <button class="btn-small" onclick="openProfileModal()">✏️</button>
+      </div>
+      <div class="athlete-records">
+        <div class="record-item"><div class="record-label">Присед</div><div class="record-value" id="recordSquat">0</div></div>
+        <div class="record-item"><div class="record-label">Жим</div><div class="record-value" id="recordBench">0</div></div>
+        <div class="record-item"><div class="record-label">Становая</div><div class="record-value" id="recordDeadlift">0</div></div>
+      </div>
+      <div class="total-sum">
+        <div class="total-sum-label">Сумма троеборья</div>
+        <div class="total-sum-value" id="totalSum">0 кг</div>
+      </div>
+      <div class="dots-score">
+        <div class="dots-label">Коэффициент DOTS</div>
+        <div class="dots-value" id="dotsValue">0</div>
+        <div class="dots-level" id="dotsLevel">—</div>
+        <div class="dots-progress"><div class="dots-progress-fill" id="dotsProgressFill" style="width:0%"></div></div>
+        <div class="dots-progress-labels"><span>300</span><span>400</span><span>500+</span></div>
+      </div>
+    </div>
 
+    <!-- Custom records -->
+    <div class="calc-section" style="padding:16px;">
+      <div class="calc-section-title" style="margin-bottom:12px;font-size:16px;">🎯 Личные рекорды</div>
+      <div id="customRecordsList"></div>
+      <button class="btn-small btn-green" style="width:100%;margin-top:8px;padding:10px;" onclick="openAddCustomRecordModal()">+ Добавить рекорд</button>
+    </div>
+
+    <!-- Warmup scheme -->
+    <div class="calc-section" style="padding:16px;">
+      <div class="calc-section-title" style="margin-bottom:12px;font-size:16px;">🔥 Схема авторазминки</div>
+      <div class="form-group">
+        <label class="form-label">Шаблон (от рабочего веса)</label>
+        <select class="form-select" id="profileWarmupScheme" onchange="onProfileWarmupChange()">
+          <option value="classic">Классическая (4 шага)</option>
+          <option value="volume">Объёмная для 60–75% (3 шага)</option>
+          <option value="peak">Тяжёлая / Пиковая (5 шагов)</option>
+          <option value="custom">Свои проценты</option>
+        </select>
+      </div>
+      <div class="form-group" id="customWarmupGroupProfile" style="display:none;">
+        <label class="form-label">Свои шаги (процент:повторы)</label>
+        <input type="text" class="form-input" id="profileCustomWarmupInput" placeholder="50:6, 70:3, 85:1" onchange="onProfileCustomWarmupChange()">
+      </div>
+      <div id="warmupSchemeHintProfile" style="font-size:11px;color:var(--text-tertiary);margin-top:6px;"></div>
+    </div>
+  </div>
+</div>
 <div class="tab-content" id="tab-calculator">
   <div class="content">
     <div class="calc-section">
@@ -571,7 +622,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 <div class="bottom-nav">
   <button class="nav-item active" onclick="switchTab('workout', this)"><span class="nav-icon">🏋️</span><span class="nav-label">Тренировка</span></button>
   <button class="nav-item" onclick="switchTab('program', this)"><span class="nav-icon">📋</span><span class="nav-label">Программа</span></button>
-  <button class="nav-item" onclick="switchTab('progress', this)"><span class="nav-icon">📈</span><span class="nav-label">Прогресс</span></button>
+   <button class="nav-item" onclick="switchTab('progress', this)"><span class="nav-icon">📈</span><span class="nav-label">Прогресс</span></button>
+  <button class="nav-item" onclick="switchTab('profile', this)"><span class="nav-icon">👤</span><span class="nav-label">Профиль</span></button>
   <button class="nav-item" onclick="switchTab('calculator', this)"><span class="nav-icon">🧮</span><span class="nav-label">Калькулятор</span></button>
 </div>
 
@@ -768,11 +820,15 @@ function normalizeData() {
   appData.profile.records.bench = toNum(appData.profile.records.bench, 0);
   appData.profile.records.deadlift = toNum(appData.profile.records.deadlift, 0);
 
+  appData.profile.height = toNum(appData.profile.height, 175) || 175;
+  if (!Array.isArray(appData.profile.customRecords)) appData.profile.customRecords = [];
+
   if (!Array.isArray(appData.manualPoints)) appData.manualPoints = [];
   if (!Array.isArray(appData.history)) appData.history = [];
   if (!appData.oneRepMax || typeof appData.oneRepMax !== 'object') appData.oneRepMax = {};
   if (!appData.settings || typeof appData.settings !== 'object') appData.settings = {};
-    appData.settings.barbellWeight = toNum(appData.settings.barbellWeight, 20) || 20;
+      appData.settings.barbellWeight = toNum(appData.settings.barbellWeight, 20) || 20;
+  if (typeof appData.settings.timerSound !== 'boolean') appData.settings.timerSound = true;
 
   // Warmup scheme defaults
   if (!appData.settings.warmupScheme) appData.settings.warmupScheme = 'classic';
@@ -1165,12 +1221,13 @@ function switchTab(tab, btn) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
   if (btn) btn.classList.add('active');
-  const titles = { workout: 'Тренировка', program: 'Программа', progress: 'Прогресс', calculator: 'Калькулятор' };
-  const subtitles = { workout: 'Силовые тренировки', program: 'Управление программой', progress: 'Аналитика и история', calculator: 'Расчёты весов' };
+    const titles = { workout: 'Тренировка', program: 'Программа', progress: 'Прогресс', profile: 'Профиль', calculator: 'Калькулятор' };
+  const subtitles = { workout: 'Силовые тренировки', program: 'Управление программой', progress: 'Аналитика и история', profile: 'Профиль атлета и рекорды', calculator: 'Расчёты весов' };
   document.getElementById('headerTitle').textContent = titles[tab];
   document.getElementById('headerSubtitle').textContent = subtitles[tab];
   if (tab === 'program') renderProgram();
-  if (tab === 'progress') { renderProfile(); renderHistory(); renderChart(); }
+  if (tab === 'progress') { renderHistory(); renderChart(); }
+  if (tab === 'profile') renderProfile();
 }
 
 // ==================== TOAST ====================
@@ -1182,7 +1239,65 @@ function showToast(message, type = 'success') {
 }
 
 // ==================== TIMER ====================
-let timerInterval = null;
+// ==================== TIMER SOUND ====================
+let audioCtx = null;
+
+function unlockAudio() {
+  if (!audioCtx) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    } catch (e) { console.warn('AudioContext init error:', e); }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playBeep(freq, startOffset, duration, volume) {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime + startOffset;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(volume || 0.25, t0 + 0.01);
+  gain.gain.linearRampToValueAtTime(0, t0 + duration);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0);
+  osc.stop(t0 + duration + 0.02);
+}
+
+function playTimerSound() {
+  if (appData.settings.timerSound === false) return;
+  try {
+    unlockAudio();
+    if (!audioCtx) return;
+    playBeep(880, 0,    0.12);   // бип 1
+    playBeep(880, 0.16, 0.12);   // бип 2
+    playBeep(1175, 0.32, 0.2);   // бип 3 (выше)
+  } catch (e) { console.warn('Timer sound error:', e); }
+}
+
+function updateTimerSoundBtn() {
+  const btn = document.getElementById('timerSoundBtn');
+  if (!btn) return;
+  const on = appData.settings.timerSound !== false;
+  btn.textContent = on ? '🔊' : '🔇';
+  btn.classList.toggle('off', !on);
+}
+
+function toggleTimerSound() {
+  appData.settings.timerSound = !(appData.settings.timerSound !== false);
+  saveData();
+  updateTimerSoundBtn();
+  if (appData.settings.timerSound) {
+    try { unlockAudio(); } catch (e) {}
+    playTimerSound(); // даём услышать, что звук включён
+  }
+}
+  let timerInterval = null;
 let timerSeconds = 0;
 let timerTarget = 0;
 let timerRunning = false;
@@ -1201,7 +1316,9 @@ function toggleTimer() {
     timerRunning = false;
     document.getElementById('timerStartBtn').innerHTML = '▶';
     document.getElementById('timerDisplay').classList.remove('running');
-  } else {
+   } else {
+    // Разблокировка AudioContext при первом старте — обязательна для iOS/Android
+    try { unlockAudio(); } catch (e) {}
     if (timerSeconds === 0 && timerTarget === 0) { timerSeconds = 90; timerTarget = 90; }
     timerRunning = true;
     document.getElementById('timerStartBtn').innerHTML = '⏸';
@@ -1215,6 +1332,7 @@ function toggleTimer() {
         document.getElementById('timerStartBtn').innerHTML = '▶';
         document.getElementById('timerDisplay').classList.remove('running');
         if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        playTimerSound();
         showToast('⏰ Отдых окончен!');
       }
       updateTimerDisplay();
@@ -1889,7 +2007,12 @@ function moveExercise(dayIdx, exIdx, direction) {
 function renderProfile() {
   const p = appData.profile;
   document.getElementById('athleteNameDisplay').textContent = p.name || 'Атлет';
-  document.getElementById('athleteCategoryDisplay').textContent = p.category ? p.category + ' | ' + p.bodyWeight + ' кг' : p.bodyWeight + ' кг';
+   const height = p.height || 175;
+  const bmi = (p.bodyWeight && height) ? (p.bodyWeight / Math.pow(height / 100, 2)) : 0;
+  const bmiStr = bmi > 0 ? ` · ИМТ ${bmi.toFixed(1)}` : '';
+  const catPart = p.category ? p.category + ' | ' : '';
+  document.getElementById('athleteCategoryDisplay').textContent =
+    `${catPart}${p.bodyWeight} кг · ${height} см${bmiStr}`;
   document.getElementById('recordSquat').textContent = p.records.squat || 0;
   document.getElementById('recordBench').textContent = p.records.bench || 0;
   document.getElementById('recordDeadlift').textContent = p.records.deadlift || 0;
@@ -1901,8 +2024,10 @@ function renderProfile() {
   const dotsLevelEl = document.getElementById('dotsLevel');
   dotsLevelEl.textContent = dotsInfo.level;
   dotsLevelEl.className = 'dots-level ' + dotsInfo.class;
-  document.getElementById('dotsProgressFill').style.width = getDOTSProgress(dots) + '%';
-  renderTelegramBadge();  // ← ИСПРАВЛЕНО: показываем плашку Telegram ID
+   document.getElementById('dotsProgressFill').style.width = getDOTSProgress(dots) + '%';
+  renderTelegramBadge();
+  renderCustomRecords();
+  syncWarmupSchemeUI();
 }
 
 function renderTelegramBadge() {
@@ -1930,7 +2055,113 @@ function renderTelegramBadge() {
   const header = card.querySelector('.athlete-card-header');
   if (header) header.insertAdjacentElement('afterend', badge);
 }
+// ==================== CUSTOM RECORDS ====================
+function renderCustomRecords() {
+  const container = document.getElementById('customRecordsList');
+  if (!container) return;
 
+  const records = appData.profile.customRecords || [];
+  if (records.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:16px;color:var(--text-tertiary);font-size:12px;">Пока нет личных рекордов</div>';
+    return;
+  }
+
+  container.innerHTML = records.map((rec, idx) => `
+    <div style="display:flex;align-items:center;gap:6px;padding:10px 12px;background:rgba(0,0,0,0.3);border-radius:var(--radius-xs);margin-bottom:6px;">
+      <div style="flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(rec.name || '')}</div>
+      <div style="font-size:15px;font-weight:700;color:var(--accent-green);white-space:nowrap;">${rec.weight} кг</div>
+      <button class="btn-small" style="padding:4px 8px;font-size:11px;" onclick="openAddCustomRecordModal(${idx})">✏️</button>
+      <button class="btn-small" style="padding:4px 8px;font-size:11px;color:#FF3B30;" onclick="deleteCustomRecord(${idx})">✕</button>
+    </div>
+  `).join('');
+}
+// ==================== WARMUP SCHEME (profile tab) ====================
+function syncWarmupSchemeUI() {
+  const sel = document.getElementById('profileWarmupScheme');
+  if (!sel) return;
+
+  const scheme = appData.settings.warmupScheme || 'classic';
+  sel.value = scheme;
+
+  const customInput = document.getElementById('profileCustomWarmupInput');
+  if (customInput) customInput.value = appData.settings.customWarmup || '';
+
+  const customGroup = document.getElementById('customWarmupGroupProfile');
+  if (customGroup) customGroup.style.display = scheme === 'custom' ? 'block' : 'none';
+
+  const hint = document.getElementById('warmupSchemeHintProfile');
+  if (hint) {
+    const hints = {
+      classic: '🔥 Гриф×10 → 50%×6 → 70%×3 → 85%×1',
+      volume: '🔥 Гриф×10 → 55%×6 → 80%×3',
+      peak: '🔥 Гриф×10 → 40%×6 → 60%×4 → 75%×2 → 90%×1',
+      custom: '🔥 Гриф×10 + ваши шаги из поля ниже'
+    };
+    hint.textContent = hints[scheme] || '';
+  }
+}
+
+function onProfileWarmupChange() {
+  const sel = document.getElementById('profileWarmupScheme');
+  if (!sel) return;
+  appData.settings.warmupScheme = sel.value;
+  saveData();
+  syncWarmupSchemeUI();
+}
+
+function onProfileCustomWarmupChange() {
+  const inp = document.getElementById('profileCustomWarmupInput');
+  if (!inp) return;
+  appData.settings.customWarmup = inp.value.trim();
+  saveData();
+}
+function openAddCustomRecordModal(editIdx = -1) {
+  const isEdit = editIdx >= 0;
+  const rec = isEdit ? (appData.profile.customRecords[editIdx] || {}) : { name: '', weight: '' };
+
+  document.getElementById('modalBody').innerHTML = `
+    <div class="modal-handle"></div>
+    <div class="modal-title">${isEdit ? 'Редактировать рекорд' : 'Новый личный рекорд'}</div>
+    <div class="form-group">
+      <label class="form-label">Название упражнения</label>
+      <input type="text" class="form-input" id="customRecordName" value="${escapeHtml(rec.name || '')}" placeholder="Жим стоя">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Вес (кг)</label>
+      <input type="number" class="form-input" id="customRecordWeight" value="${rec.weight || ''}" step="0.5" min="0" placeholder="85">
+    </div>
+    <button class="btn-primary" onclick="saveCustomRecord(${editIdx})">${isEdit ? 'Сохранить' : 'Добавить'}</button>
+    <button class="btn-secondary" onclick="closeModal()">Отмена</button>
+  `;
+  openModal();
+}
+
+function saveCustomRecord(editIdx) {
+  const name = document.getElementById('customRecordName').value.trim();
+  const weight = parseFloat(document.getElementById('customRecordWeight').value) || 0;
+  if (!name) { showToast('Введите название', 'error'); return; }
+  if (weight <= 0) { showToast('Введите вес', 'error'); return; }
+
+  if (!appData.profile.customRecords) appData.profile.customRecords = [];
+
+  if (editIdx >= 0) {
+    appData.profile.customRecords[editIdx] = { name, weight };
+  } else {
+    appData.profile.customRecords.push({ name, weight });
+  }
+  saveData();
+  renderCustomRecords();
+  closeModal();
+  showToast(editIdx >= 0 ? 'Рекорд обновлён' : 'Рекорд добавлен');
+}
+
+function deleteCustomRecord(idx) {
+  if (!confirm('Удалить рекорд?')) return;
+  appData.profile.customRecords.splice(idx, 1);
+  saveData();
+  renderCustomRecords();
+  showToast('Рекорд удалён');
+}
 function openProfileModal() {
   const p = appData.profile;
   currentGender = p.gender || 'male';
@@ -1945,25 +2176,11 @@ function openProfileModal() {
         <button class="weight-mode-btn ${p.gender === 'female' ? 'active' : ''}" onclick="setGenderUI('female', this)">Женский</button>
       </div>
     </div>
-    <div class="form-group"><label class="form-label">Собственный вес (кг)</label><input type="number" class="form-input" id="profileBodyWeight" value="${p.bodyWeight || 80}" step="0.1" oninput="previewDOTS()"></div>
-       <div class="form-group"><label class="form-label">Весовая категория</label><input type="text" class="form-input" id="profileCategory" value="${escapeHtml(p.category || '')}" placeholder="напр. 83 кг"></div>
+       <div class="form-group"><label class="form-label">Собственный вес (кг)</label><input type="number" class="form-input" id="profileBodyWeight" value="${p.bodyWeight || 80}" step="0.1" oninput="previewDOTS()"></div>
+    <div class="form-group"><label class="form-label">Рост (см)</label><input type="number" class="form-input" id="profileHeight" value="${p.height || 175}" step="1" min="100" max="250"></div>
+    <div class="form-group"><label class="form-label">Весовая категория</label><input type="text" class="form-input" id="profileCategory" value="${escapeHtml(p.category || '')}" placeholder="напр. 83 кг"></div>
     <div class="section-divider"></div>
-    <div style="font-size:14px;font-weight:600;margin-bottom:12px;">🔥 Разминка</div>
-    <div class="form-group">
-      <label class="form-label">Схема авторазминки (от рабочего веса)</label>
-      <select class="form-select" id="profileWarmupScheme" onchange="onWarmupSchemeChange()">
-        <option value="classic" ${(appData.settings.warmupScheme || 'classic') === 'classic' ? 'selected' : ''}>Классическая (4 шага)</option>
-        <option value="volume" ${(appData.settings.warmupScheme || 'classic') === 'volume' ? 'selected' : ''}>Объёмная для 60–75% (3 шага)</option>
-        <option value="peak" ${(appData.settings.warmupScheme || 'classic') === 'peak' ? 'selected' : ''}>Тяжёлая / Пиковая (5 шагов)</option>
-        <option value="custom" ${(appData.settings.warmupScheme || 'classic') === 'custom' ? 'selected' : ''}>Свои проценты</option>
-      </select>
-      <div id="warmupSchemeHint" style="font-size:11px;color:var(--text-tertiary);margin-top:6px;"></div>
-    </div>
-    <div class="form-group" id="customWarmupGroup" style="display:${(appData.settings.warmupScheme || 'classic') === 'custom' ? 'block' : 'none'};">
-      <label class="form-label">Свои шаги (процент:повторы)</label>
-      <input type="text" class="form-input" id="profileCustomWarmup" value="${escapeHtml(appData.settings.customWarmup || '')}" placeholder="50:6, 70:3, 85:1">
-      <div style="font-size:11px;color:var(--text-tertiary);margin-top:6px;">Формат: процент:повторы через запятую. Гриф×10 добавится автоматически.</div>
-    </div>
+  
     <div class="section-divider"></div>
     <div style="font-size:14px;font-weight:600;margin-bottom:12px;">Рекорды 1ПМ</div>
     <div class="form-group"><label class="form-label">Присед (кг)</label><input type="number" class="form-input" id="profileSquat" value="${p.records.squat || 0}" step="2.5" oninput="previewDOTS()"></div>
@@ -1976,9 +2193,8 @@ function openProfileModal() {
     <button class="btn-primary" onclick="saveProfile()">Сохранить</button>
     <button class="btn-secondary" onclick="closeModal()">Отмена</button>
   `;
-  openModal();
+    openModal();
   previewDOTS();
-  updateWarmupSchemeHint();
 }
 
 function onWarmupSchemeChange() {
@@ -2022,17 +2238,18 @@ function previewDOTS() {
 function saveProfile() {
   appData.profile.name = document.getElementById('profileName').value.trim() || 'Атлет';
   appData.profile.gender = currentGender;
-  appData.profile.bodyWeight = parseFloat(document.getElementById('profileBodyWeight').value) || 80;
+   appData.profile.bodyWeight = parseFloat(document.getElementById('profileBodyWeight').value) || 80;
+  appData.profile.height = parseFloat(document.getElementById('profileHeight').value) || 175;
   appData.profile.category = document.getElementById('profileCategory').value.trim();
   appData.profile.records.squat = parseFloat(document.getElementById('profileSquat').value) || 0;
   appData.profile.records.bench = parseFloat(document.getElementById('profileBench').value) || 0;
     appData.profile.records.deadlift = parseFloat(document.getElementById('profileDeadlift').value) || 0;
 
   // Warmup settings
-  const warmupSchemeEl = document.getElementById('profileWarmupScheme');
-  if (warmupSchemeEl) appData.settings.warmupScheme = warmupSchemeEl.value;
-  const customWarmupEl = document.getElementById('profileCustomWarmup');
-  if (customWarmupEl) appData.settings.customWarmup = customWarmupEl.value.trim();
+   // Warmup settings теперь управляются прямо со вкладки «Профиль»
+  // (onProfileWarmupChange / onProfileCustomWarmupChange) — здесь их не трогаем
+
+  saveData();
 
   saveData();
   renderProfile();
@@ -2487,9 +2704,11 @@ function importData(event) {
         appData = imported;
         normalizeData();
         saveData();  // ← ИСПРАВЛЕНО: бампает timestamp + пушит в облако
-        rerenderAll();
-        showToast('Данные импортированы!');
-      } else {
+          rerenderAll();
+  updateTimerSoundBtn();
+
+  if (cloudStorageSupported) syncWithCloud(hadLocalData);
+} else {
         showToast('Неверный формат файла', 'error');
       }
     } catch (err) {
