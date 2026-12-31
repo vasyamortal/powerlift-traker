@@ -1230,10 +1230,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   </div>
 </div>
 <script>
-  window.onerror = function(msg, url, line) {
-  alert('Ошибка в строке ' + line + ': ' + msg);
-};
-
+ 
 // ==================== TELEGRAM WEB APP ====================
 let telegramUser = null;
 let telegramUserId = 'guest';
@@ -2051,9 +2048,7 @@ function setWorkoutView(mode) {
   if (act) act.style.display = mode === 'active' ? 'block' : 'none';
 }
 
-  renderWorkoutContent();
-  document.getElementById('finishWorkoutBtn').style.display = 'block';
-} // 👈 до этой скобки включительно
+ function renderWorkoutDays() {
 
   const container = document.getElementById('workoutSelectScreen');
   if (!container) return;
