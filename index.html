@@ -764,6 +764,106 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   font-weight: 600;
 }
 .onboarding-skip:active { color: var(--text-secondary); }
+  /* ===== Workout Day Center & Preview ===== */
+.workout-center-screen {
+  min-height: calc(100vh - 210px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 20px;
+}
+
+.workout-center-title {
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.day-select-card {
+  background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 8px 20px rgba(0,0,0,0.4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s;
+}
+
+.day-select-card:active {
+  transform: scale(0.98);
+  border-color: var(--accent-green);
+}
+
+.day-select-title { font-size: 16px; font-weight: 700; }
+.day-select-meta { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.day-select-arrow { font-size: 22px; color: var(--accent-green); font-weight: 700; }
+
+.preview-card {
+  background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 10px 25px rgba(0,0,0,0.45);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  margin-bottom: 14px;
+}
+
+.preview-ex-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+}
+
+.preview-ex-row:last-child { border-bottom: none; }
+
+.preview-badge-base {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: rgba(255,215,0,0.15);
+  color: #FFD700;
+  white-space: nowrap;
+}
+
+.workout-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 20px 0;
+}
+
+.modal-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  gap: 10px;
+}
+
+.modal-header-row .modal-title { margin-bottom: 0; }
+
+.modal-close-chip {
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.06);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.modal-close-chip:active { transform: scale(0.95); }
+
 </style>
 </head>
 <body>
@@ -795,79 +895,74 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 </div>
 
 <div class="tab-content active" id="tab-workout">
-  <div class="day-selector no-scroll" id="workoutDaySelector"></div>
-  <div class="rest-timer" id="restTimer">
-    <div class="rest-timer-display" id="timerDisplay">0:00</div>
-       <div class="timer-controls">
-      <button class="timer-ctrl-btn start" id="timerStartBtn" onclick="toggleTimer()">▶</button>
-      <button class="timer-ctrl-btn stop" onclick="resetTimer()">↺</button>
-            <button class="timer-sound-btn" id="timerSoundBtn" onclick="toggleTimerSound()" title="Звук таймера">
-        <svg viewBox="0 0 20 20" fill="none">
-          <path d="M3 7 H6 L10 4 V16 L6 13 H3 V7 Z" fill="url(#grad-green)"/>
-          <path d="M13 7 C14 8 14.5 9 14.5 10 C14.5 11 14 12 13 13" stroke="url(#grad-green)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-          <path d="M15 5 C16.5 6.5 17 8 17 10 C17 12 16.5 13.5 15 15" stroke="url(#grad-green)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-        </svg>
-      </button>
+  <!-- Состояние 1: Выбор дня по центру -->
+  <div id="workoutSelectScreen" class="workout-center-screen"></div>
+
+  <!-- Состояние 2: Предпросмотр тренировки -->
+  <div id="workoutPreviewScreen" class="content" style="display:none;"></div>
+
+  <!-- Состояние 3: Активная тренировка -->
+  <div id="workoutActiveScreen" style="display:none;">
+    <div class="workout-top-bar">
+      <button class="btn-small" onclick="backToDaySelection()">◀ К дням</button>
+      <span id="activeDayBadge" style="font-size:12px;font-weight:700;color:var(--accent-blue);"></span>
     </div>
-    <div style="display:flex;gap:4px;flex-wrap:wrap;flex:1;">
-      <button class="rest-btn" onclick="setTimer(90)">1:30</button>
-      <button class="rest-btn" onclick="setTimer(120)">2:00</button>
-      <button class="rest-btn" onclick="setTimer(180)">3:00</button>
-      <button class="rest-btn" onclick="setTimer(300)">5:00</button>
+
+    <div class="rest-timer" id="restTimer">
+      <div class="rest-timer-display" id="timerDisplay" onclick="openCustomTimerModal()" style="cursor:pointer;" title="Нажмите, чтобы задать своё время">0:00</div>
+      <div class="timer-controls">
+        <button class="timer-ctrl-btn start" id="timerStartBtn" onclick="toggleTimer()">▶</button>
+        <button class="timer-ctrl-btn stop" onclick="resetTimer()">↺</button>
+        <button class="timer-sound-btn" id="timerSoundBtn" onclick="toggleTimerSound()" title="Звук таймера">
+          <svg viewBox="0 0 20 20" fill="none">
+            <path d="M3 7 H6 L10 4 V16 L6 13 H3 V7 Z" fill="url(#grad-green)"/>
+            <path d="M13 7 C14 8 14.5 9 14.5 10 C14.5 11 14 12 13 13" stroke="url(#grad-green)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+            <path d="M15 5 C16.5 6.5 17 8 17 10 C17 12 16.5 13.5 15 15" stroke="url(#grad-green)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+          </svg>
+        </button>
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;flex:1;">
+        <button class="rest-btn" onclick="setTimer(90, this)">1:30</button>
+        <button class="rest-btn" onclick="setTimer(120, this)">2:00</button>
+        <button class="rest-btn" onclick="setTimer(180, this)">3:00</button>
+        <button class="rest-btn" id="customTimerPresetBtn" onclick="openCustomTimerModal()">⚙ Своё</button>
+      </div>
     </div>
-  </div>
-  <div class="stats-bar" id="workoutStatsBar">
-    <div class="stat-chip"><div class="stat-chip-label">КПШ</div><div class="stat-chip-value" id="totalReps">0</div></div>
+
+    <div class="stats-bar" id="workoutStatsBar">
+      <div class="stat-chip"><div class="stat-chip-label">КПШ</div><div class="stat-chip-value" id="totalReps">0</div></div>
       <div class="stat-chip"><div class="stat-chip-label">Тоннаж</div><div class="stat-chip-value blue" id="totalTonnage">0 кг</div></div>
-        <div class="stat-chip">
-      <div class="stat-chip-label">
-        <svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none">
-          <path d="M6 3 H14 V8 C14 10.5 12 12 10 12 C8 12 6 10.5 6 8 V3 Z" fill="url(#grad-gold)"/>
-          <path d="M6 5 H3 C3 7 4 8 5 8" stroke="url(#grad-gold)" stroke-width="1.4" stroke-linecap="round" fill="none"/>
-          <path d="M14 5 H17 C17 7 16 8 15 8" stroke="url(#grad-gold)" stroke-width="1.4" stroke-linecap="round" fill="none"/>
-          <rect x="9" y="12" width="2" height="3" fill="url(#grad-gold)"/>
-          <rect x="7" y="15" width="6" height="2" rx="0.5" fill="url(#grad-gold)"/>
-        </svg>
-        База
+      <div class="stat-chip">
+        <div class="stat-chip-label">
+          <svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none">
+            <path d="M6 3 H14 V8 C14 10.5 12 12 10 12 C8 12 6 10.5 6 8 V3 Z" fill="url(#grad-gold)"/>
+            <rect x="9" y="12" width="2" height="3" fill="url(#grad-gold)"/>
+            <rect x="7" y="15" width="6" height="2" rx="0.5" fill="url(#grad-gold)"/>
+          </svg>
+          База
+        </div>
+        <div class="stat-chip-value" id="baseTonnage" style="font-size:15px;">0 кг</div>
+        <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;" id="baseReps">0 КПШ</div>
       </div>
-      <div class="stat-chip-value" id="baseTonnage" style="font-size:15px;">0 кг</div>
-      <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;" id="baseReps">0 КПШ</div>
-    </div>
-    <div class="stat-chip">
-      <div class="stat-chip-label">
-        <svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none">
-          <path d="M14 3 C12 3 10.5 4.5 10.5 6.5 C10.5 7 10.6 7.4 10.8 7.8 L4 14.6 C3.6 15 3.6 15.7 4 16.1 C4.4 16.5 5.1 16.5 5.5 16.1 L12.3 9.3 C12.7 9.5 13.2 9.6 13.7 9.6 C15.7 9.6 17.2 8.1 17.2 6.1 C17.2 5.6 17.1 5.1 16.9 4.7 L15 6.6 L13.4 5 L15.3 3.1 C14.9 3 14.4 3 14 3 Z" fill="url(#grad-blue)"/>
-        </svg>
-        Подсобка
+      <div class="stat-chip">
+        <div class="stat-chip-label">
+          <svg class="inline-icon-sm" viewBox="0 0 20 20" fill="none">
+            <path d="M14 3 C12 3 10.5 4.5 10.5 6.5 C10.5 7 10.6 7.4 10.8 7.8 L4 14.6 C3.6 15 3.6 15.7 4 16.1 C4.4 16.5 5.1 16.5 5.5 16.1 L12.3 9.3 C12.7 9.5 13.2 9.6 13.7 9.6 C15.7 9.6 17.2 8.1 17.2 6.1 L15 6.6 L13.4 5 L15.3 3.1 C14.9 3 14.4 3 14 3 Z" fill="url(#grad-blue)"/>
+          </svg>
+          Подсобка
+        </div>
+        <div class="stat-chip-value blue" id="auxTonnage" style="font-size:15px;">0 кг</div>
+        <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;" id="auxReps">0 КПШ</div>
       </div>
-      <div class="stat-chip-value blue" id="auxTonnage" style="font-size:15px;">0 кг</div>
-      <div style="font-size:10px;color:var(--text-tertiary);margin-top:2px;" id="auxReps">0 КПШ</div>
+      <div class="stat-chip"><div class="stat-chip-label">Ср. вес</div><div class="stat-chip-value" id="avgWeight">0 кг</div></div>
+      <div class="stat-chip"><div class="stat-chip-label">Подходы</div><div class="stat-chip-value blue" id="totalSets">0/0</div></div>
+      <div class="stat-chip"><div class="stat-chip-label">Ср. RPE</div><div class="stat-chip-value" id="avgRpe">—</div></div>
     </div>
-    <div class="stat-chip"><div class="stat-chip-label">Ср. вес</div><div class="stat-chip-value" id="avgWeight">0 кг</div></div>
-        <div class="stat-chip">
-      <div class="stat-chip-label">Подходы</div>
-      <div class="stat-chip-value blue" id="totalSets">0/0</div>
+
+    <div class="content" id="workoutContent"></div>
+    <div class="content">
+      <button class="btn-primary" onclick="finishWorkout()" id="finishWorkoutBtn">Завершить тренировку</button>
     </div>
-    <div class="stat-chip">
-      <div class="stat-chip-label">Ср. RPE</div>
-      <div class="stat-chip-value" id="avgRpe">—</div>
-    </div>
-  </div>
-   <div class="content" id="workoutContent">
-    <div class="empty-state">
-      <svg class="empty-state-svg" viewBox="0 0 64 64" fill="none">
-        <rect x="4" y="26" width="6" height="12" rx="2" fill="url(#grad-green)"/>
-        <rect x="54" y="26" width="6" height="12" rx="2" fill="url(#grad-green)"/>
-        <rect x="14" y="20" width="3" height="24" rx="1" fill="url(#grad-green)" opacity="0.85"/>
-        <rect x="47" y="20" width="3" height="24" rx="1" fill="url(#grad-green)" opacity="0.85"/>
-        <rect x="10" y="30" width="44" height="4" rx="2" fill="url(#grad-green)"/>
-        <ellipse cx="32" cy="16" rx="22" ry="3" fill="#A6FF00" opacity="0.35"/>
-      </svg>
-      <p>Выберите день тренировки</p>
-    </div>
-  </div>
-  <div class="content">
-    <button class="btn-primary" onclick="finishWorkout()" id="finishWorkoutBtn" style="display:none;">✅ Завершить тренировку</button>
   </div>
 </div>
 
@@ -1827,13 +1922,70 @@ let timerSeconds = 0;
 let timerTarget = 0;
 let timerRunning = false;
 
-function setTimer(seconds) {
+ffunction formatSecondsMMSS(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function updateCustomTimerPresetUI() {
+  const btn = document.getElementById('customTimerPresetBtn');
+  if (!btn) return;
+  const customSec = appData.settings.customRestSeconds || 0;
+  btn.textContent = customSec > 0 ? '⚙ ' + formatSecondsMMSS(customSec) : '⚙ Своё';
+}
+
+function setTimer(seconds, btnEl = null) {
   timerTarget = seconds;
   timerSeconds = seconds;
   updateTimerDisplay();
   document.querySelectorAll('.rest-btn').forEach(b => b.classList.remove('active'));
-  if (event && event.currentTarget) event.currentTarget.classList.add('active');
+  if (btnEl) btnEl.classList.add('active');
+  else if (typeof event !== 'undefined' && event?.currentTarget?.classList?.contains('rest-btn')) {
+    event.currentTarget.classList.add('active');
+  }
 }
+
+function openCustomTimerModal() {
+  const current = appData.settings.customRestSeconds || timerTarget || 150;
+  const mins = Math.floor(current / 60);
+  const secs = current % 60;
+  document.getElementById('modalBody').innerHTML = `
+    <div class="modal-handle"></div>
+    <div class="modal-header-row">
+      <div class="modal-title">Время отдыха</div>
+      <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <div class="form-group" style="flex:1;">
+        <label class="form-label">Минуты (0–15)</label>
+        <input type="number" class="form-input" id="customTimerMin" value="${mins}" min="0" max="15">
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label class="form-label">Секунды (0–59)</label>
+        <input type="number" class="form-input" id="customTimerSec" value="${secs}" min="0" max="59" step="5">
+      </div>
+    </div>
+    <button class="btn-primary" onclick="applyCustomTimer()">Применить</button>
+    <button class="btn-secondary" onclick="closeModal()">Отмена</button>
+  `;
+  openModal();
+}
+
+function applyCustomTimer() {
+  const m = Math.max(0, Math.min(15, parseInt(document.getElementById('customTimerMin').value, 10) || 0));
+  const s = Math.max(0, Math.min(59, parseInt(document.getElementById('customTimerSec').value, 10) || 0));
+  const total = m * 60 + s;
+  if (total <= 0) { showToast('Укажите время больше 0 сек', 'error'); return; }
+
+  appData.settings.customRestSeconds = total;
+  saveData();
+  updateCustomTimerPresetUI();
+  setTimer(total, document.getElementById('customTimerPresetBtn'));
+  closeModal();
+  showToast('Таймер установлен: ' + formatSecondsMMSS(total));
+}
+
 
 function toggleTimer() {
   if (timerRunning) {
@@ -1884,31 +2036,106 @@ function updateTimerDisplay() {
 let selectedWorkoutDay = null;
 let workoutSession = null;
 
-function renderWorkoutDays() {
-  const container = document.getElementById('workoutDaySelector');
-  container.innerHTML = '';
-  appData.program.forEach((day, i) => {
-    const chip = document.createElement('button');
-    chip.className = 'day-chip' + (selectedWorkoutDay === i ? ' active' : '');
-    chip.textContent = day.name;
-    chip.onclick = () => selectWorkoutDay(i);
-    container.appendChild(chip);
-  });
+let previewWorkoutDay = null;
+
+function setWorkoutView(mode) {
+  const sel = document.getElementById('workoutSelectScreen');
+  const prev = document.getElementById('workoutPreviewScreen');
+  const act = document.getElementById('workoutActiveScreen');
+  if (sel) sel.style.display = mode === 'select' ? 'flex' : 'none';
+  if (prev) prev.style.display = mode === 'preview' ? 'block' : 'none';
+  if (act) act.style.display = mode === 'active' ? 'block' : 'none';
 }
 
-function selectWorkoutDay(index) {
-  if (index === selectedWorkoutDay) return;
-  if (typeof workoutSession !== 'undefined' && workoutSession && workoutSession.exercises) {
-    const hasCompletedSets = workoutSession.exercises.some(ex => ex.sets.some(s => s.completed));
-    if (hasCompletedSets && !confirm('Текущая незавершенная тренировка будет сброшена. Продолжить?')) return;
+function renderWorkoutDays() {
+  const container = document.getElementById('workoutSelectScreen');
+  if (!container) return;
+
+  if (!appData.program || appData.program.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <p style="font-size:15px;">В программе пока нет тренировочных дней</p>
+        <button class="btn-primary" style="margin-top:14px;" onclick="switchTab('program', document.querySelectorAll('.nav-item')[1])">Создать программу</button>
+      </div>`;
+    return;
   }
-  selectedWorkoutDay = index;
+
+  let html = `<div class="workout-center-title">Выберите день тренировки</div>`;
+  appData.program.forEach((day, i) => {
+    const exCount = (day.exercises || []).length;
+    html += `
+      <div class="day-select-card" onclick="openWorkoutPreview(${i})">
+        <div>
+          <div class="day-select-title">${escapeHtml(day.name)}</div>
+          <div class="day-select-meta">Упражнений: ${exCount}</div>
+        </div>
+        <div class="day-select-arrow">›</div>
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+
+  if (!workoutSession && previewWorkoutDay === null) setWorkoutView('select');
+}
+
+function openWorkoutPreview(index) {
+  const day = appData.program[index];
+  if (!day) return;
+  previewWorkoutDay = index;
+
+  let plannedTonnage = 0;
+  let plannedReps = 0;
+  const rowsHtml = (day.exercises || []).map((ex, i) => {
+    const w = calculateExerciseWeight(ex);
+    plannedTonnage += w * ex.sets * ex.reps;
+    plannedReps += ex.sets * ex.reps;
+    const isB = isBaseExercise(ex);
+    return `
+      <div class="preview-ex-row">
+        <div>
+          <div style="font-size:14px;font-weight:600;">${i + 1}. ${escapeHtml(ex.name)}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${ex.sets} × ${ex.reps} @ ${w} кг</div>
+        </div>
+        ${isB ? '<span class="preview-badge-base">База</span>' : ''}
+      </div>
+    `;
+  }).join('');
+
+  const previewEl = document.getElementById('workoutPreviewScreen');
+  previewEl.innerHTML = `
+    <div class="flex-between mb-12">
+      <button class="btn-small" onclick="backToDaySelection()">◀ Назад</button>
+      <span style="font-size:12px;color:var(--text-secondary);">План: ${plannedReps} КПШ · ${fmtTonnage(plannedTonnage)}</span>
+    </div>
+    <div class="preview-card">
+      <div style="font-size:18px;font-weight:700;margin-bottom:4px;">${escapeHtml(day.name)}</div>
+      <div style="font-size:12px;color:var(--accent-blue);margin-bottom:12px;">Предпросмотр тренировки</div>
+      ${rowsHtml || '<div style="font-size:13px;color:var(--text-tertiary);">В этом дне пока нет упражнений</div>'}
+    </div>
+    <button class="btn-primary" onclick="startWorkoutSession(${index})">▶ Начать тренировку</button>
+    <button class="btn-secondary" onclick="backToDaySelection()">◀ Назад к выбору дня</button>
+  `;
+  setWorkoutView('preview');
+}
+
+function backToDaySelection() {
+  if (workoutSession && workoutSession.exercises) {
+    const hasCompletedSets = workoutSession.exercises.some(ex =>
+      ex.sets.some(s => s.completed) || (ex.warmupSets || []).some(s => s.completed)
+    );
+    if (hasCompletedSets && !confirm('Текущая незавершённая тренировка будет сброшена. Выйти к выбору дня?')) return;
+  }
+  workoutSession = null;
+  selectedWorkoutDay = null;
+  previewWorkoutDay = null;
   renderWorkoutDays();
-  startWorkoutSession(index);
+  setWorkoutView('select');
 }
 
 function startWorkoutSession(dayIndex) {
   const day = appData.program[dayIndex];
+  selectedWorkoutDay = dayIndex;
+  previewWorkoutDay = null;
   workoutSession = {
     dayIndex: dayIndex,
     dayName: day.name,
@@ -1928,9 +2155,12 @@ function startWorkoutSession(dayIndex) {
       };
     })
   };
+  const badge = document.getElementById('activeDayBadge');
+  if (badge) badge.textContent = day.name;
+  setWorkoutView('active');
   renderWorkoutContent();
-  document.getElementById('finishWorkoutBtn').style.display = 'block';
 }
+
 
 function calculateExerciseWeight(ex) {
   if (ex.weightMode === 'percent' && ex.oneRm) {
@@ -2214,13 +2444,16 @@ function showWorkoutCompleteModal(session) {
     <button class="btn-secondary" onclick="closeModal(); setTimeout(() => shareReport('workout', 0), 250);" style="margin-top:8px;">📤 Отправить отчёт</button>
     <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
   `;
+     `;
   openModal();
   workoutSession = null;
-  document.getElementById('finishWorkoutBtn').style.display = 'none';
-  document.getElementById('workoutContent').innerHTML = '<div class="empty-state"><div class="empty-state-icon">✅</div><p>Тренировка сохранена!</p><p style="font-size:13px;margin-top:8px;">Выберите день для новой тренировки</p></div>';
   selectedWorkoutDay = null;
+  previewWorkoutDay = null;
   renderWorkoutDays();
+  setWorkoutView('select');
 }
+
+
 
 function applyProgression() {
   if (!appData.history[0]) return;
@@ -2331,7 +2564,11 @@ function toggleDayBody(dayIdx) {
 function openAddDayModal() {
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-    <div class="modal-title">Новый тренировочный день</div>
+        <div class="modal-header-row">
+      <div class="modal-title">Новый тренировочный день</div>
+      <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
+    </div>
+
     <div class="form-group">
       <label class="form-label">Название</label>
       <input type="text" class="form-input" id="newDayName" placeholder="День 3 — Руки">
@@ -2394,7 +2631,11 @@ function openAddExerciseModal(dayIdx) {
   currentWeightMode = 'fixed';
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-    <div class="modal-title">Новое упражнение</div>
+       <div class="modal-header-row">
+      <div class="modal-title">Новое упражнение</div>
+      <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
+    </div>
+
     <div class="form-group"><label class="form-label">Название</label><input type="text" class="form-input" id="newExName" placeholder="Жим лёжа"></div>
     <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="newExSets" value="4" min="1" max="20"></div>
     <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="newExReps" value="5" min="1" max="50"></div>
@@ -2464,7 +2705,11 @@ function openEditExerciseModal(dayIdx, exIdx) {
   currentWeightMode = ex.weightMode;
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-    <div class="modal-title">Редактировать упражнение</div>
+        <div class="modal-header-row">
+      <div class="modal-title">Редактировать упражнение</div>
+      <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
+    </div>
+
     <div class="form-group"><label class="form-label">Название</label><input type="text" class="form-input" id="editExName" value="${escapeHtml(ex.name)}"></div>
     <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="editExSets" value="${ex.sets}" min="1" max="20"></div>
     <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="editExReps" value="${ex.reps}" min="1" max="50"></div>
@@ -2665,7 +2910,11 @@ function openAddCustomRecordModal(editIdx = -1) {
 
   document.getElementById('modalBody').innerHTML = `
     <div class="modal-handle"></div>
-    <div class="modal-title">${isEdit ? 'Редактировать рекорд' : 'Новый личный рекорд'}</div>
+    <div class="modal-header-row">
+      <div class="modal-title">${isEdit ? 'Редактировать рекорд' : 'Новый личный рекорд'}</div>
+      <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
+    </div>
+
     <div class="form-group">
       <label class="form-label">Название упражнения</label>
       <input type="text" class="form-input" id="customRecordName" value="${escapeHtml(rec.name || '')}" placeholder="Жим стоя">
@@ -3267,7 +3516,7 @@ function importData(event) {
         saveData();  // ← ИСПРАВЛЕНО: бампает timestamp + пушит в облако
           rerenderAll();
   updateTimerSoundBtn();
-
+updateCustomTimerPresetUI();
  
 } else {
         showToast('Неверный формат файла', 'error');
