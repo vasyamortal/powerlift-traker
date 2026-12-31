@@ -399,10 +399,62 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 .no-scroll { scrollbar-width: none; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 ::-webkit-scrollbar { width: 0; }
-</style>
-</head>
-<body>
-/* ===== Calendar ===== */
+/* ===== SVG Icons ===== */
+.nav-icon-svg {
+  width: 26px;
+  height: 26px;
+  transition: filter 0.25s, transform 0.15s;
+  filter: drop-shadow(0 0 3px rgba(166,255,0,0.2)) saturate(0.6);
+  opacity: 0.75;
+}
+
+.nav-item.active .nav-icon-svg {
+  filter: drop-shadow(0 0 7px rgba(166,255,0,0.85));
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.nav-item:active .nav-icon-svg { transform: scale(0.92); }
+
+.empty-state-svg {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 12px;
+  filter: drop-shadow(0 0 8px rgba(166,255,0,0.4));
+}
+
+.inline-icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  margin-right: 3px;
+  filter: drop-shadow(0 0 3px rgba(255,255,255,0.2));
+}
+
+.inline-icon-sm {
+  width: 12px;
+  height: 12px;
+  vertical-align: middle;
+  margin-right: 2px;
+}
+
+.timer-sound-btn svg {
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 0 3px rgba(166,255,0,0.5));
+}
+
+.timer-sound-btn.off svg {
+  filter: none;
+  opacity: 0.5;
+}
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal" id="modalContent">
+    <div class="modal-handle"></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+  /* ===== Calendar ===== */
 .calendar-container {
   background: var(--bg-card);
   backdrop-filter: blur(10px);
@@ -552,6 +604,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   font-weight: 700;
 }
 <div class="toast" id="toast"></div>
+</style>
+</head>
+<body>
+
 <!-- Общие SVG-градиенты (используются во всех иконках) -->
 <svg style="display:none" aria-hidden="true" width="0" height="0">
   <defs>
@@ -886,61 +942,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
     </svg>
     <span class="nav-label">Калькулятор</span>
   </button>
-</div>
-/* ===== SVG Icons ===== */
-.nav-icon-svg {
-  width: 26px;
-  height: 26px;
-  transition: filter 0.25s, transform 0.15s;
-  filter: drop-shadow(0 0 3px rgba(166,255,0,0.2)) saturate(0.6);
-  opacity: 0.75;
-}
-
-.nav-item.active .nav-icon-svg {
-  filter: drop-shadow(0 0 7px rgba(166,255,0,0.85));
-  opacity: 1;
-  transform: translateY(-1px);
-}
-
-.nav-item:active .nav-icon-svg { transform: scale(0.92); }
-
-.empty-state-svg {
-  width: 64px;
-  height: 64px;
-  margin-bottom: 12px;
-  filter: drop-shadow(0 0 8px rgba(166,255,0,0.4));
-}
-
-.inline-icon {
-  width: 14px;
-  height: 14px;
-  vertical-align: middle;
-  margin-right: 3px;
-  filter: drop-shadow(0 0 3px rgba(255,255,255,0.2));
-}
-
-.inline-icon-sm {
-  width: 12px;
-  height: 12px;
-  vertical-align: middle;
-  margin-right: 2px;
-}
-
-.timer-sound-btn svg {
-  width: 18px;
-  height: 18px;
-  filter: drop-shadow(0 0 3px rgba(166,255,0,0.5));
-}
-
-.timer-sound-btn.off svg {
-  filter: none;
-  opacity: 0.5;
-}
-<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
-  <div class="modal" id="modalContent">
-    <div class="modal-handle"></div>
-    <div id="modalBody"></div>
-  </div>
 </div>
 
 <script>
@@ -2058,6 +2059,7 @@ function escapeHtml(str) {
 
 
 
+
 function renderProgram() {
   const container = document.getElementById('programList');
   container.innerHTML = '';
@@ -3060,7 +3062,7 @@ function importData(event) {
           rerenderAll();
   updateTimerSoundBtn();
 
-  if (cloudStorageSupported) syncWithCloud(hadLocalData);
+ 
 } else {
         showToast('Неверный формат файла', 'error');
       }
@@ -3509,5 +3511,4 @@ document.addEventListener('visibilitychange', () => {
 </script>
 </body>
 </html>
-</body>
-</html>
+
