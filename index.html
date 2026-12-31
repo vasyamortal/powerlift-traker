@@ -152,6 +152,88 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 .set-delete-btn { width: 28px; height: 28px; border: none; background: rgba(255,59,48,0.15); border-radius: 50%; color: #FF3B30; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .add-set-btn { width: 100%; padding: 10px; border: 1px dashed var(--border); border-radius: var(--radius-xs); background: transparent; color: var(--text-secondary); font-size: 13px; cursor: pointer; margin-top: 8px; transition: all 0.2s; }
 .add-set-btn:active { background: var(--bg-card); }
+/* ===== Warmup block ===== */
+.warmup-block {
+  background: rgba(166,255,0,0.03);
+  border: 1px solid rgba(166,255,0,0.12);
+  border-radius: var(--radius-xs);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.warmup-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.warmup-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-green);
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.warmup-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.warmup-add-btn,
+.warmup-auto-btn {
+  padding: 5px 9px;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.warmup-add-btn {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.warmup-add-btn:active { background: var(--bg-card-hover); }
+
+.warmup-auto-btn {
+  background: rgba(166,255,0,0.12);
+  border: 1px solid rgba(166,255,0,0.3);
+  color: var(--accent-green);
+}
+
+.warmup-auto-btn:active { transform: scale(0.95); }
+
+.warmup-empty {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-align: center;
+  padding: 8px 0;
+  font-style: italic;
+}
+
+.set-row.warmup-row {
+  padding: 6px 0;
+  border-bottom-color: rgba(166,255,0,0.08);
+}
+
+.set-number.warmup-number {
+  background: rgba(166,255,0,0.15);
+  color: var(--accent-green);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.set-number.warmup-number.done {
+  background: var(--accent-green);
+  color: #000;
+}
 .btn-primary { width: 100%; padding: 16px; border: none; border-radius: var(--radius-sm); background: var(--accent-gradient); color: #000; font-size: 16px; font-weight: 700; cursor: pointer; transition: all 0.2s; margin-top: 16px; }
 .btn-primary:active { transform: scale(0.98); opacity: 0.9; }
 .btn-secondary { width: 100%; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
@@ -680,7 +762,12 @@ function normalizeData() {
   if (!Array.isArray(appData.history)) appData.history = [];
   if (!appData.oneRepMax || typeof appData.oneRepMax !== 'object') appData.oneRepMax = {};
   if (!appData.settings || typeof appData.settings !== 'object') appData.settings = {};
-  appData.settings.barbellWeight = toNum(appData.settings.barbellWeight, 20) || 20;
+    appData.settings.barbellWeight = toNum(appData.settings.barbellWeight, 20) || 20;
+
+  // Warmup scheme defaults
+  if (!appData.settings.warmupScheme) appData.settings.warmupScheme = 'classic';
+  if (typeof appData.settings.customWarmup !== 'string') appData.settings.customWarmup = '';
+
   if (typeof appData._lastModified !== 'number' || !Number.isFinite(appData._lastModified)) appData._lastModified = 0;
   if (!Array.isArray(appData.program)) appData.program = [];
 }
@@ -862,6 +949,134 @@ function formatRpeLabel(rpeVal) {
   const key = String(rpeVal);
   return RPE_LABELS[key] || ('RPE ' + key);
 }
+// ==================== WARMUP ====================
+
+const WARMUP_SCHEMES = {
+  classic: [
+    { type: 'bar', reps: 10 },
+    { percent: 50, reps: 6 },
+    { percent: 70, reps: 3 },
+    { percent: 85, reps: 1 }
+  ],
+  volume: [
+    { type: 'bar', reps: 10 },
+    { percent: 55, reps: 6 },
+    { percent: 80, reps: 3 }
+  ],
+  peak: [
+    { type: 'bar', reps: 10 },
+    { percent: 40, reps: 6 },
+    { percent: 60, reps: 4 },
+    { percent: 75, reps: 2 },
+    { percent: 90, reps: 1 }
+  ]
+};
+
+function renderWarmupSetRow(exIdx, setIdx, set) {
+  return `
+    <div class="set-row warmup-row">
+      <div class="set-number warmup-number ${set.completed ? 'done' : ''}">Р${setIdx + 1}</div>
+      <div class="set-input-group">
+        <div class="set-field">
+          <input type="number" class="set-input" value="${set.weight}" step="2.5"
+            onchange="updateWarmupSet(${exIdx},${setIdx},'weight',this.value)"
+            onfocus="this.select()">
+          <div class="set-input-label">кг</div>
+        </div>
+        <span class="set-sep">×</span>
+        <div class="set-field">
+          <input type="number" class="set-input" value="${set.reps}" min="0"
+            onchange="updateWarmupSet(${exIdx},${setIdx},'reps',this.value)"
+            onfocus="this.select()">
+          <div class="set-input-label">повт</div>
+        </div>
+      </div>
+      <button class="set-check-btn ${set.completed ? 'checked' : ''}" onclick="toggleWarmupSet(${exIdx},${setIdx})">${set.completed ? '✓' : ''}</button>
+      <button class="set-delete-btn" onclick="deleteWarmupSet(${exIdx},${setIdx})">✕</button>
+    </div>
+  `;
+}
+
+function updateWarmupSet(exIdx, setIdx, field, value) {
+  workoutSession.exercises[exIdx].warmupSets[setIdx][field] = parseFloat(value) || 0;
+  renderWorkoutContent();
+}
+
+function toggleWarmupSet(exIdx, setIdx) {
+  const s = workoutSession.exercises[exIdx].warmupSets[setIdx];
+  s.completed = !s.completed;
+  renderWorkoutContent();
+}
+
+function addWarmupSet(exIdx) {
+  const ex = workoutSession.exercises[exIdx];
+  if (!ex.warmupSets) ex.warmupSets = [];
+  const last = ex.warmupSets[ex.warmupSets.length - 1];
+  const defaultWeight = last ? last.weight : (appData.settings.barbellWeight || 20);
+  const defaultReps = last ? last.reps : 10;
+  ex.warmupSets.push({ weight: defaultWeight, reps: defaultReps, completed: false });
+  renderWorkoutContent();
+}
+
+function deleteWarmupSet(exIdx, setIdx) {
+  workoutSession.exercises[exIdx].warmupSets.splice(setIdx, 1);
+  renderWorkoutContent();
+}
+
+function autoGenerateWarmup(exIdx) {
+  const ex = workoutSession.exercises[exIdx];
+  const bar = appData.settings.barbellWeight || 20;
+  const target = Math.round((ex.targetWeight || 0) / 2.5) * 2.5;
+
+  if (!target || target <= bar) {
+    showToast('Рабочий вес слишком мал для разминки', 'error');
+    return;
+  }
+
+  const schemeName = appData.settings.warmupScheme || 'classic';
+  let percentSteps = [];
+
+  if (schemeName === 'custom') {
+    const custom = (appData.settings.customWarmup || '').trim();
+    if (!custom) {
+      showToast('Своя схема разминки не задана', 'error');
+      return;
+    }
+    custom.split(',').forEach(part => {
+      const [pStr, rStr] = part.trim().split(':');
+      const p = parseFloat(pStr);
+      const r = parseInt(rStr, 10);
+      if (Number.isFinite(p) && p > 0 && p <= 100 && Number.isFinite(r) && r > 0) {
+        percentSteps.push({ percent: p, reps: r });
+      }
+    });
+    if (percentSteps.length === 0) {
+      showToast('Своя схема разминки не распознана', 'error');
+      return;
+    }
+  } else {
+    const scheme = WARMUP_SCHEMES[schemeName] || WARMUP_SCHEMES.classic;
+    percentSteps = scheme.filter(s => s.type !== 'bar');
+  }
+
+  // Всегда начинаем с пустого грифа × 10
+  const newWarmups = [{ weight: bar, reps: 10, completed: false }];
+  const seenWeights = new Set([bar]);
+
+  percentSteps.forEach(step => {
+    const weight = Math.round((target * step.percent / 100) / 2.5) * 2.5;
+    if (Math.abs(weight - bar) < 2.5) return;     // совпадает с грифом
+    if (weight < bar) return;                     // ниже грифа
+    if (Math.abs(target - weight) < 5) return;    // менее 5 кг до рабочего
+    if (seenWeights.has(weight)) return;          // дубликат
+    seenWeights.add(weight);
+    newWarmups.push({ weight, reps: step.reps, completed: false });
+  });
+
+  ex.warmupSets = newWarmups;
+  renderWorkoutContent();
+  showToast(`Сгенерировано ${newWarmups.length} разминочных подходов`);
+}
 // ==================== DOTS CALCULATION ====================
 function calculateDOTS(gender, bodyWeight, total) {
   if (!bodyWeight || bodyWeight <= 0 || !total || total <= 0) return 0;
@@ -1006,8 +1221,9 @@ function startWorkoutSession(dayIndex) {
     exercises: day.exercises.map(ex => {
       const weight = calculateExerciseWeight(ex);
       return {
-        exerciseId: ex.id, name: ex.name, targetReps: ex.reps, targetWeight: weight,
-                sets: Array.from({length: ex.sets}, () => ({
+                exerciseId: ex.id, name: ex.name, targetReps: ex.reps, targetWeight: weight,
+        warmupSets: [],
+        sets: Array.from({length: ex.sets}, () => ({
           weight: weight,
           reps: ex.reps,
           completed: false,
@@ -1052,6 +1268,20 @@ function renderWorkoutContent() {
     const exAvgRpe = exRpeCnt > 0 ? (exRpeSum / exRpeCnt).toFixed(1) : '—';
     
    
+       const warmupHtml = `
+      <div class="warmup-block">
+        <div class="warmup-header">
+          <span class="warmup-title">🔥 Разминка</span>
+          <div class="warmup-actions">
+            <button class="warmup-add-btn" onclick="addWarmupSet(${exIdx})">+ Разминочный</button>
+            <button class="warmup-auto-btn" onclick="autoGenerateWarmup(${exIdx})">⚡ Авторазминка</button>
+          </div>
+        </div>
+        ${ex.warmupSets && ex.warmupSets.length > 0
+          ? ex.warmupSets.map((set, sIdx) => renderWarmupSetRow(exIdx, sIdx, set)).join('')
+          : '<div class="warmup-empty">Нет разминочных подходов</div>'}
+      </div>
+    `;
     card.innerHTML = `
       <div class="exercise-header">
         <div>
@@ -1060,7 +1290,8 @@ function renderWorkoutContent() {
         </div>
         <button class="weight-up-btn" onclick="incrementExerciseWeight(${exIdx})">+2.5 кг</button>
       </div>
-           <div class="exercise-stats">
+      ${warmupHtml}
+      <div class="exercise-stats">
         <div class="exercise-stat"><div class="exercise-stat-label">КПШ</div><div class="exercise-stat-value">${exReps}</div></div>
         <div class="exercise-stat"><div class="exercise-stat-label">Тоннаж</div><div class="exercise-stat-value">${exTonnage} кг</div></div>
         <div class="exercise-stat"><div class="exercise-stat-label">Ср.вес</div><div class="exercise-stat-value">${exAvg}</div></div>
@@ -1195,13 +1426,14 @@ function finishWorkout() {
     id: generateId(),
     date: new Date().toISOString(),
     dayName: workoutSession.dayName,
-        exercises: workoutSession.exercises.map(ex => ({
+      exercises: workoutSession.exercises.map(ex => ({
       name: ex.name,
       targetReps: ex.targetReps,
+      // Только выполненные разминочные; в статистику/прогрессию они не идут
+      warmupSets: (ex.warmupSets || []).filter(s => s.completed).map(s => ({ weight: s.weight, reps: s.reps })),
       sets: ex.sets.filter(s => s.completed).map(s => ({
         weight: s.weight,
         reps: s.reps,
-        // RPE — строкой ('8', '9.5'), иначе в истории/отчётах придётся восстанавливать формат
         rpe: (s.rpe !== '' && s.rpe != null) ? String(s.rpe) : null
       }))
     }))
@@ -1611,7 +1843,24 @@ function openProfileModal() {
       </div>
     </div>
     <div class="form-group"><label class="form-label">Собственный вес (кг)</label><input type="number" class="form-input" id="profileBodyWeight" value="${p.bodyWeight || 80}" step="0.1" oninput="previewDOTS()"></div>
-    <div class="form-group"><label class="form-label">Весовая категория</label><input type="text" class="form-input" id="profileCategory" value="${escapeHtml(p.category || '')}" placeholder="напр. 83 кг"></div>
+       <div class="form-group"><label class="form-label">Весовая категория</label><input type="text" class="form-input" id="profileCategory" value="${escapeHtml(p.category || '')}" placeholder="напр. 83 кг"></div>
+    <div class="section-divider"></div>
+    <div style="font-size:14px;font-weight:600;margin-bottom:12px;">🔥 Разминка</div>
+    <div class="form-group">
+      <label class="form-label">Схема авторазминки (от рабочего веса)</label>
+      <select class="form-select" id="profileWarmupScheme" onchange="onWarmupSchemeChange()">
+        <option value="classic" ${(appData.settings.warmupScheme || 'classic') === 'classic' ? 'selected' : ''}>Классическая (4 шага)</option>
+        <option value="volume" ${(appData.settings.warmupScheme || 'classic') === 'volume' ? 'selected' : ''}>Объёмная для 60–75% (3 шага)</option>
+        <option value="peak" ${(appData.settings.warmupScheme || 'classic') === 'peak' ? 'selected' : ''}>Тяжёлая / Пиковая (5 шагов)</option>
+        <option value="custom" ${(appData.settings.warmupScheme || 'classic') === 'custom' ? 'selected' : ''}>Свои проценты</option>
+      </select>
+      <div id="warmupSchemeHint" style="font-size:11px;color:var(--text-tertiary);margin-top:6px;"></div>
+    </div>
+    <div class="form-group" id="customWarmupGroup" style="display:${(appData.settings.warmupScheme || 'classic') === 'custom' ? 'block' : 'none'};">
+      <label class="form-label">Свои шаги (процент:повторы)</label>
+      <input type="text" class="form-input" id="profileCustomWarmup" value="${escapeHtml(appData.settings.customWarmup || '')}" placeholder="50:6, 70:3, 85:1">
+      <div style="font-size:11px;color:var(--text-tertiary);margin-top:6px;">Формат: процент:повторы через запятую. Гриф×10 добавится автоматически.</div>
+    </div>
     <div class="section-divider"></div>
     <div style="font-size:14px;font-weight:600;margin-bottom:12px;">Рекорды 1ПМ</div>
     <div class="form-group"><label class="form-label">Присед (кг)</label><input type="number" class="form-input" id="profileSquat" value="${p.records.squat || 0}" step="2.5" oninput="previewDOTS()"></div>
@@ -1626,6 +1875,27 @@ function openProfileModal() {
   `;
   openModal();
   previewDOTS();
+  updateWarmupSchemeHint();
+}
+
+function onWarmupSchemeChange() {
+  const sel = document.getElementById('profileWarmupScheme');
+  const group = document.getElementById('customWarmupGroup');
+  if (sel && group) group.style.display = sel.value === 'custom' ? 'block' : 'none';
+  updateWarmupSchemeHint();
+}
+
+function updateWarmupSchemeHint() {
+  const sel = document.getElementById('profileWarmupScheme');
+  const hint = document.getElementById('warmupSchemeHint');
+  if (!sel || !hint) return;
+  const hints = {
+    classic: '🔥 Гриф×10 → 50%×6 → 70%×3 → 85%×1',
+    volume: '🔥 Гриф×10 → 55%×6 → 80%×3',
+    peak: '🔥 Гриф×10 → 40%×6 → 60%×4 → 75%×2 → 90%×1',
+    custom: '🔥 Гриф×10 + ваши шаги из поля ниже'
+  };
+  hint.textContent = hints[sel.value] || '';
 }
 
 let currentGender = 'male';
@@ -1653,7 +1923,14 @@ function saveProfile() {
   appData.profile.category = document.getElementById('profileCategory').value.trim();
   appData.profile.records.squat = parseFloat(document.getElementById('profileSquat').value) || 0;
   appData.profile.records.bench = parseFloat(document.getElementById('profileBench').value) || 0;
-  appData.profile.records.deadlift = parseFloat(document.getElementById('profileDeadlift').value) || 0;
+    appData.profile.records.deadlift = parseFloat(document.getElementById('profileDeadlift').value) || 0;
+
+  // Warmup settings
+  const warmupSchemeEl = document.getElementById('profileWarmupScheme');
+  if (warmupSchemeEl) appData.settings.warmupScheme = warmupSchemeEl.value;
+  const customWarmupEl = document.getElementById('profileCustomWarmup');
+  if (customWarmupEl) appData.settings.customWarmup = customWarmupEl.value.trim();
+
   saveData();
   renderProfile();
   closeModal();
@@ -1942,11 +2219,15 @@ function renderHistory() {
     const date = new Date(h.date);
     const dateStr = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     let detailsHTML = '';
-    if (h.exercises) {
+       if (h.exercises) {
       h.exercises.forEach(ex => {
         if (ex.sets && ex.sets.length > 0) {
+          const warmupLine = (ex.warmupSets && ex.warmupSets.length > 0)
+            ? `<div class="history-set-row" style="color:var(--text-tertiary);font-style:italic;">🔥 Разминка: ${ex.warmupSets.map(s => `${s.weight}×${s.reps}`).join(' · ')}</div>`
+            : '';
           detailsHTML += `<div class="history-exercise-block">
             <div class="history-exercise-name">${ex.name}</div>
+            ${warmupLine}
            ${ex.sets.map((s, si) => {
   const rpePart = formatRpeLabel(s.rpe);
   return `<div class="history-set-row"><span style="color:var(--text-tertiary);">${si + 1}.</span> ${s.weight} кг × ${s.reps} повт${rpePart ? ' <span style="color:var(--accent-green);">(' + rpePart + ')</span>' : ''}</div>`;
@@ -2176,11 +2457,14 @@ function generateWorkoutReport(session) {
   });
   if (rpeCnt > 0) text += `• Ср. RPE: ${(rpeSum / rpeCnt).toFixed(1)}\n`;
 
-  const exercisesWithSets = (session.exercises || []).filter(ex => ex.sets && ex.sets.length > 0);
+    const exercisesWithSets = (session.exercises || []).filter(ex => ex.sets && ex.sets.length > 0);
   if (exercisesWithSets.length > 0) {
     text += `\n💪 Упражнения:\n`;
     exercisesWithSets.forEach((ex, i) => {
       text += `\n${i + 1}. ${ex.name}\n`;
+      if (ex.warmupSets && ex.warmupSets.length > 0) {
+        text += `   🔥 Разминка: ${ex.warmupSets.map(s => `${s.weight}×${s.reps}`).join(' · ')}\n`;
+      }
       const setsStr = ex.sets.map(s => {
         const rpePart = formatRpeLabel(s.rpe);
         return `${s.weight}×${s.reps}` + (rpePart ? ` (${rpePart})` : '');
