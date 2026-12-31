@@ -717,7 +717,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
     <div class="flex-row" style="flex-wrap:wrap;">
       <button class="btn-small" onclick="exportData()">📤 Экспорт</button>
       <button class="btn-small" onclick="document.getElementById('importFile').click()">📥 Импорт</button>
-      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+      <input type="file" id="importFile" accept=".json" style="position:absolute;width:0;height:0;overflow:hidden;" onchange="importData(event)">
     </div>
   </div>
 </div>
