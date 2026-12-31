@@ -1050,8 +1050,8 @@ function renderWorkoutContent() {
       }
     });
     const exAvgRpe = exRpeCnt > 0 ? (exRpeSum / exRpeCnt).toFixed(1) : '—';
-    const exReps = ex.sets.filter(s => s.completed).reduce((sum, s) => sum + s.reps, 0);
-    const exAvg = exReps > 0 ? (exTonnage / exReps).toFixed(1) : 0;
+    
+   
     card.innerHTML = `
       <div class="exercise-header">
         <div>
@@ -1298,6 +1298,7 @@ function escapeHtml(str) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[m]));
 }
+
 
 function renderProgram() {
   const container = document.getElementById('programList');
