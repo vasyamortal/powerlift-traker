@@ -1922,7 +1922,7 @@ let timerSeconds = 0;
 let timerTarget = 0;
 let timerRunning = false;
 
-ffunction formatSecondsMMSS(sec) {
+function formatSecondsMMSS(sec) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return m + ':' + (s < 10 ? '0' : '') + s;
@@ -2444,7 +2444,7 @@ function showWorkoutCompleteModal(session) {
     <button class="btn-secondary" onclick="closeModal(); setTimeout(() => shareReport('workout', 0), 250);" style="margin-top:8px;">📤 Отправить отчёт</button>
     <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
   `;
-     `;
+     
   openModal();
   workoutSession = null;
   selectedWorkoutDay = null;
@@ -2487,9 +2487,10 @@ function findExerciseInProgram(name) {
 // ==================== PROGRAM TAB ====================
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, m => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '''
   }[m]));
 }
+
 
 
 
