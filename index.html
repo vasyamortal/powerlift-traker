@@ -1461,6 +1461,7 @@ function init() {
   const hadLocalData = !!(appData.program && appData.program.length > 0);
   if (!hadLocalData) loadDefaultProgram();
   normalizeData();
+  const hasRestoredWorkout = restoreWorkoutSession();
 
   if (telegramUser && (!appData.profile.name || appData.profile.name === 'Атлет')) {
     const parts = [telegramUser.first_name, telegramUser.last_name].filter(Boolean);
@@ -1469,6 +1470,19 @@ function init() {
   }
 
   rerenderAll();
+
+  if (hasRestoredWorkout && workoutSession) {
+    const badge = document.getElementById('activeDayBadge');
+
+    if (badge) {
+      badge.textContent = workoutSession.dayName || 'Тренировка';
+    }
+
+    setWorkoutView('active');
+    renderWorkoutContent();
+
+    showToast('Восстановлена незавершённая тренировка');
+  }
 
   rerenderAll();
   renderCalendar();
@@ -1513,8 +1527,6 @@ async function syncWithCloud(hadLocalData) {
       saveLocal();
       rerenderAll();
 
-      if (typeof selectedWorkoutDay !== 'undefined') selectedWorkoutDay = null;
-      if (typeof workoutSession !== 'undefined') workoutSession = null;
       const finishBtn = document.getElementById('finishWorkoutBtn');
       if (finishBtn) finishBtn.style.display = 'none';
 
@@ -1988,44 +2000,108 @@ function applyCustomTimer() {
 }
 
 
-function toggleTimer() {
-  if (timerRunning) {
+let timerEndAt = null;
+
+function tickTimer() {
+  if (!timerRunning || !timerEndAt) return;
+
+  timerSeconds = Math.max(
+    0,
+    Math.ceil((timerEndAt - Date.now()) / 1000)
+  );
+
+  updateTimerDisplay();
+
+  if (timerSeconds <= 0) {
     clearInterval(timerInterval);
+    timerInterval = null;
     timerRunning = false;
-    document.getElementById('timerStartBtn').innerHTML = '▶';
-    document.getElementById('timerDisplay').classList.remove('running');
-   } else {
-    // Разблокировка AudioContext при первом старте — обязательна для iOS/Android
-    try { unlockAudio(); } catch (e) {}
-    if (timerSeconds === 0 && timerTarget === 0) { timerSeconds = 90; timerTarget = 90; }
-    timerRunning = true;
-    document.getElementById('timerStartBtn').innerHTML = '⏸';
-    document.getElementById('timerDisplay').classList.add('running');
-    timerInterval = setInterval(() => {
-      timerSeconds--;
-      if (timerSeconds <= 0) {
-        timerSeconds = 0;
-        clearInterval(timerInterval);
-        timerRunning = false;
-        document.getElementById('timerStartBtn').innerHTML = '▶';
-        document.getElementById('timerDisplay').classList.remove('running');
-        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-        playTimerSound();
-        showToast('⏰ Отдых окончен!');
-      }
-      updateTimerDisplay();
-    }, 1000);
+    timerEndAt = null;
+
+    const startBtn = document.getElementById('timerStartBtn');
+    const display = document.getElementById('timerDisplay');
+
+    if (startBtn) startBtn.innerHTML = '▶';
+    if (display) display.classList.remove('running');
+
+    if (navigator.vibrate) {
+      navigator.vibrate([200, 100, 200]);
+    }
+
+    playTimerSound();
+    showToast('Отдых окончен!');
   }
+}
+
+function toggleTimer() {
+  const startBtn = document.getElementById('timerStartBtn');
+  const display = document.getElementById('timerDisplay');
+
+  if (timerRunning) {
+    tickTimer();
+
+    if (!timerRunning) return;
+
+    clearInterval(timerInterval);
+    timerInterval = null;
+
+    timerRunning = false;
+    timerEndAt = null;
+
+    if (startBtn) startBtn.innerHTML = '▶';
+    if (display) display.classList.remove('running');
+
+    return;
+  }
+
+  try {
+    unlockAudio();
+  } catch (error) {}
+
+  if (timerSeconds <= 0 && timerTarget <= 0) {
+    timerSeconds = 90;
+    timerTarget = 90;
+  }
+
+  if (timerSeconds <= 0) {
+    timerSeconds = timerTarget || 90;
+  }
+
+  timerRunning = true;
+  timerEndAt = Date.now() + timerSeconds * 1000;
+
+  if (startBtn) startBtn.innerHTML = '⏸';
+  if (display) display.classList.add('running');
+
+  clearInterval(timerInterval);
+
+  tickTimer();
+  timerInterval = setInterval(tickTimer, 250);
 }
 
 function resetTimer() {
   clearInterval(timerInterval);
+
+  timerInterval = null;
   timerRunning = false;
+  timerEndAt = null;
+
   timerSeconds = timerTarget;
-  document.getElementById('timerStartBtn').innerHTML = '▶';
-  document.getElementById('timerDisplay').classList.remove('running');
+
+  const startBtn = document.getElementById('timerStartBtn');
+  const display = document.getElementById('timerDisplay');
+
+  if (startBtn) startBtn.innerHTML = '▶';
+  if (display) display.classList.remove('running');
+
   updateTimerDisplay();
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (timerRunning) {
+    tickTimer();
+  }
+});
 
 function updateTimerDisplay() {
   const min = Math.floor(timerSeconds / 60);
@@ -2036,6 +2112,94 @@ function updateTimerDisplay() {
 // ==================== WORKOUT TAB ====================
 let selectedWorkoutDay = null;
 let workoutSession = null;
+
+// ==================== ACTIVE WORKOUT PERSISTENCE ====================
+
+function getWorkoutSessionKey() {
+  return 'powerlift_session_' + telegramUserId;
+}
+
+function saveWorkoutSession() {
+  try {
+    if (!workoutSession) {
+      localStorage.removeItem(getWorkoutSessionKey());
+      return true;
+    }
+
+    const snapshot = {
+      version: 1,
+      savedAt: Date.now(),
+      selectedWorkoutDay,
+      session: workoutSession
+    };
+
+    localStorage.setItem(
+      getWorkoutSessionKey(),
+      JSON.stringify(snapshot)
+    );
+
+    return true;
+  } catch (error) {
+    console.error('Workout session save error:', error);
+    return false;
+  }
+}
+
+function restoreWorkoutSession() {
+  try {
+    const raw = localStorage.getItem(getWorkoutSessionKey());
+    if (!raw) return false;
+
+    const saved = JSON.parse(raw);
+
+    if (
+      !saved ||
+      saved.version !== 1 ||
+      !saved.session ||
+      !Array.isArray(saved.session.exercises)
+    ) {
+      console.warn('Invalid workout session backup');
+      return false;
+    }
+
+    workoutSession = saved.session;
+    selectedWorkoutDay = Number.isInteger(saved.selectedWorkoutDay)
+      ? saved.selectedWorkoutDay
+      : workoutSession.dayIndex;
+
+    previewWorkoutDay = null;
+
+    // Нормализация старых/неполных записей
+    workoutSession.exercises.forEach(ex => {
+      if (!Array.isArray(ex.sets)) ex.sets = [];
+      if (!Array.isArray(ex.warmupSets)) ex.warmupSets = [];
+
+      ex.sets.forEach(set => {
+        if (typeof set.completed !== 'boolean') {
+          set.completed = false;
+        }
+        if (set.rpe == null) set.rpe = '';
+      });
+    });
+
+    return true;
+  } catch (error) {
+    console.error('Workout session restore error:', error);
+    return false;
+  }
+}
+
+function discardWorkoutSession() {
+  workoutSession = null;
+  selectedWorkoutDay = null;
+  previewWorkoutDay = null;
+
+  try {
+    localStorage.removeItem(getWorkoutSessionKey());
+  } catch (error) {
+    console.error(error);
+  }
+}
 
 let previewWorkoutDay = null;
 
@@ -2127,36 +2291,57 @@ function backToDaySelection() {
     );
     if (hasCompletedSets && !confirm('Текущая незавершённая тренировка будет сброшена. Выйти к выбору дня?')) return;
   }
-  workoutSession = null;
-  selectedWorkoutDay = null;
-  previewWorkoutDay = null;
+  discardWorkoutSession();
   renderWorkoutDays();
   setWorkoutView('select');
 }
 
 function startWorkoutSession(dayIndex) {
   const day = appData.program[dayIndex];
+  if (!day || !Array.isArray(day.exercises)) return;
+
+  if (workoutSession) {
+    const replace = confirm(
+      'Уже есть незавершённая тренировка. Начать новую?'
+    );
+
+    if (!replace) return;
+    discardWorkoutSession();
+  }
+
   selectedWorkoutDay = dayIndex;
   previewWorkoutDay = null;
+
   workoutSession = {
-    dayIndex: dayIndex,
+    version: 1,
+    dayIndex,
     dayName: day.name,
     startTime: new Date().toISOString(),
     exercises: day.exercises.map(ex => {
       const weight = calculateExerciseWeight(ex);
+
       return {
-        exerciseId: ex.id, name: ex.name, targetReps: ex.reps, targetWeight: weight,
+        exerciseId: ex.id,
+        name: ex.name,
+        targetReps: ex.reps,
+        targetWeight: weight,
         isBase: isBaseExercise(ex),
         warmupSets: [],
-        sets: Array.from({length: ex.sets}, () => ({
-          weight: weight,
-          reps: ex.reps,
-          completed: false,
-          rpe: ''
-        }))
+        sets: Array.from(
+          { length: Math.max(0, Number(ex.sets) || 0) },
+          () => ({
+            weight,
+            reps: ex.reps,
+            completed: false,
+            rpe: ''
+          })
+        )
       };
     })
   };
+
+  saveWorkoutSession();
+
   const badge = document.getElementById('activeDayBadge');
   if (badge) badge.textContent = day.name;
   setWorkoutView('active');
@@ -2280,18 +2465,43 @@ function renderSetRow(exIdx, setIdx, set) {
 }
 
 function updateSet(exIdx, setIdx, field, value) {
+  if (!workoutSession) return;
+
+  const ex = workoutSession.exercises[exIdx];
+  const set = ex?.sets?.[setIdx];
+
+  if (!set) return;
+
   if (field === 'rpe') {
-    // Храним строкой: '' | '6' | '6.5' | ... | '10'. Иначе «6.5» через parseFloat → 6.5 → можно,
-    // но пустая строка превратится в 0, что сломает логику «не указано».
-    workoutSession.exercises[exIdx].sets[setIdx].rpe = value;
+    set.rpe = value;
+  } else if (field === 'weight' || field === 'reps') {
+    const number = Number(value);
+
+    if (!Number.isFinite(number) || number < 0) {
+      showToast('Введите корректное значение', 'error');
+      renderWorkoutContent();
+      return;
+    }
+
+    set[field] = number;
   } else {
-    workoutSession.exercises[exIdx].sets[setIdx][field] = parseFloat(value) || 0;
+    return;
   }
+
+  saveWorkoutSession();
   renderWorkoutContent();
 }
+
 function toggleSet(exIdx, setIdx) {
-  const set = workoutSession.exercises[exIdx].sets[setIdx];
+  if (!workoutSession) return;
+
+  const set = workoutSession.exercises[exIdx]?.sets?.[setIdx];
+  if (!set) return;
+
   set.completed = !set.completed;
+
+  saveWorkoutSession();
+
   if (set.completed && timerTarget > 0) {
     timerSeconds = timerTarget;
     if (!timerRunning) toggleTimer();
@@ -2300,27 +2510,52 @@ function toggleSet(exIdx, setIdx) {
 }
 
 function addSet(exIdx) {
+  if (!workoutSession) return;
+
   const ex = workoutSession.exercises[exIdx];
+  if (!ex) return;
+
   const lastSet = ex.sets[ex.sets.length - 1];
-    ex.sets.push({
+
+  ex.sets.push({
     weight: lastSet ? lastSet.weight : ex.targetWeight,
     reps: lastSet ? lastSet.reps : ex.targetReps,
     completed: false,
     rpe: ''
   });
+
+  saveWorkoutSession();
   renderWorkoutContent();
 }
 
 function deleteSet(exIdx, setIdx) {
-  workoutSession.exercises[exIdx].sets.splice(setIdx, 1);
+  if (!workoutSession) return;
+
+  const ex = workoutSession.exercises[exIdx];
+  if (!ex || !ex.sets[setIdx]) return;
+
+  ex.sets.splice(setIdx, 1);
+
+  saveWorkoutSession();
   renderWorkoutContent();
 }
 
 function incrementExerciseWeight(exIdx) {
+  if (!workoutSession) return;
+
   const ex = workoutSession.exercises[exIdx];
-  ex.sets.forEach(s => { s.weight = Math.round((s.weight + 2.5) / 2.5) * 2.5; });
-  ex.targetWeight = Math.round((ex.targetWeight + 2.5) / 2.5) * 2.5;
+  if (!ex) return;
+
+  ex.sets.forEach(set => {
+    set.weight = Math.round((set.weight + 2.5) / 2.5) * 2.5;
+  });
+
+  ex.targetWeight =
+    Math.round((ex.targetWeight + 2.5) / 2.5) * 2.5;
+
+  saveWorkoutSession();
   renderWorkoutContent();
+
   showToast('Вес увеличен на 2.5 кг');
 }
 
@@ -2409,6 +2644,7 @@ function finishWorkout() {
   appData.history.unshift(session);
   if (appData.history.length > 200) appData.history = appData.history.slice(0, 200);
   saveData();  // ← ИСПРАВЛЕНО: сохраняем историю (иначе теряется при закрытии без «Применить»)
+  discardWorkoutSession();
 
   showWorkoutCompleteModal(session);
 }
@@ -2447,9 +2683,7 @@ function showWorkoutCompleteModal(session) {
     <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
   `;
   openModal();
-  workoutSession = null;
-  selectedWorkoutDay = null;
-  previewWorkoutDay = null;
+  discardWorkoutSession();
   renderWorkoutDays();
   setWorkoutView('select');
 }
