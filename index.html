@@ -1527,8 +1527,13 @@ async function syncWithCloud(hadLocalData) {
       saveLocal();
       rerenderAll();
 
-      const finishBtn = document.getElementById('finishWorkoutBtn');
-      if (finishBtn) finishBtn.style.display = 'none';
+      if (workoutSession !== null) {
+        setWorkoutView('active');
+        renderWorkoutContent();
+      } else {
+        const finishBtn = document.getElementById('finishWorkoutBtn');
+        if (finishBtn) finishBtn.style.display = 'none';
+      }
 
       showToast('☁️ Данные загружены из облака');
     };
@@ -1689,12 +1694,14 @@ function renderWarmupSetRow(exIdx, setIdx, set) {
 
 function updateWarmupSet(exIdx, setIdx, field, value) {
   workoutSession.exercises[exIdx].warmupSets[setIdx][field] = parseFloat(value) || 0;
+  saveWorkoutSession();
   renderWorkoutContent();
 }
 
 function toggleWarmupSet(exIdx, setIdx) {
   const s = workoutSession.exercises[exIdx].warmupSets[setIdx];
   s.completed = !s.completed;
+  saveWorkoutSession();
   renderWorkoutContent();
 }
 
@@ -1705,11 +1712,13 @@ function addWarmupSet(exIdx) {
   const defaultWeight = last ? last.weight : (appData.settings.barbellWeight || 20);
   const defaultReps = last ? last.reps : 10;
   ex.warmupSets.push({ weight: defaultWeight, reps: defaultReps, completed: false });
+  saveWorkoutSession();
   renderWorkoutContent();
 }
 
 function deleteWarmupSet(exIdx, setIdx) {
   workoutSession.exercises[exIdx].warmupSets.splice(setIdx, 1);
+  saveWorkoutSession();
   renderWorkoutContent();
 }
 
@@ -1764,6 +1773,7 @@ function autoGenerateWarmup(exIdx) {
   });
 
   ex.warmupSets = newWarmups;
+  saveWorkoutSession();
   renderWorkoutContent();
   showToast(`Сгенерировано ${newWarmups.length} разминочных подходов`);
 }
@@ -2179,6 +2189,12 @@ function restoreWorkoutSession() {
           set.completed = false;
         }
         if (set.rpe == null) set.rpe = '';
+      });
+
+      ex.warmupSets.forEach(set => {
+        if (typeof set.completed !== 'boolean') set.completed = false;
+        set.weight = toNum(set.weight, 0);
+        set.reps = toNum(set.reps, 0);
       });
     });
 
@@ -3703,6 +3719,10 @@ function importData(event) {
         normalizeData();
         saveData();
         rerenderAll();
+        if (workoutSession !== null) {
+          setWorkoutView('active');
+          renderWorkoutContent();
+        }
         updateTimerSoundBtn();
         if (typeof updateCustomTimerPresetUI === 'function') updateCustomTimerPresetUI();
         showToast('Данные импортированы');
