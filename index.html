@@ -2065,7 +2065,7 @@ function tickTimer() {
   }
 }
 
-function restartTimer(seconds = timerTarget) {
+function restartTimer(seconds = timerTarget, preserveTarget = false) {
   clearInterval(timerInterval);
   timerInterval = null;
 
@@ -2077,7 +2077,7 @@ function restartTimer(seconds = timerTarget) {
     return false;
   }
 
-  timerTarget = duration;
+  if (!preserveTarget) timerTarget = duration;
   timerSeconds = duration;
   timerEndAt = Date.now() + duration * 1000;
   timerRunning = true;
@@ -2126,7 +2126,7 @@ function toggleTimer() {
     timerSeconds = timerTarget || 90;
   }
 
-  restartTimer(timerSeconds);
+  restartTimer(timerSeconds, true);
 }
 
 function resetTimer() {
@@ -3938,8 +3938,15 @@ function calculatePlates() {
   error.style.display = 'none';
   error.textContent = '';
 
-  if (!Number.isFinite(target) || target <= barbellWeight) {
+  if (!Number.isFinite(target)) {
     result.style.display = 'none';
+    return;
+  }
+
+  if (target < barbellWeight) {
+    result.style.display = 'none';
+    error.textContent = `Целевой вес недостижим: он меньше веса грифа (${barbellWeight} кг).`;
+    error.style.display = 'block';
     return;
   }
 

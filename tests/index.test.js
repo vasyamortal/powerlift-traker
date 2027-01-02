@@ -242,6 +242,33 @@ test('completing another set restarts the rest timer and keeps a single absolute
   assert.equal(app.intervals.size, 0);
 });
 
+test('pausing and resuming preserves the configured reset and set-completion duration', () => {
+  const app = createApp();
+  app.call('setTimer', 90);
+  app.call('toggleTimer');
+  app.clock.advance(25000);
+  app.call('toggleTimer');
+
+  assert.equal(app.run('timerSeconds'), 65);
+  assert.equal(app.run('timerTarget'), 90);
+
+  app.call('toggleTimer');
+  assert.equal(app.run('timerTarget'), 90);
+  assert.equal(app.run('timerEndAt'), app.clock.now + 65000);
+
+  app.set('workoutSession', sampleSession({
+    exercises: [sampleExercise({
+      sets: [{ weight: 100, reps: 5, completed: false, rpe: '', planIndex: 0 }]
+    })]
+  }));
+  app.call('toggleSet', 0, 0);
+  assert.equal(app.run('timerTarget'), 90);
+  assert.equal(app.run('timerSeconds'), 90);
+
+  app.call('resetTimer');
+  assert.equal(app.run('timerSeconds'), 90);
+});
+
 test('active workout saves and restores work sets, warmups, and session metadata', () => {
   const app = createApp();
   app.set('appData', baseData([{ id: 'day-1', name: 'День 1', exercises: [{ id: 'exercise-1', name: 'Присед' }] }]));
@@ -502,6 +529,19 @@ test('plate calculator renders exact loads and explains unreachable targets', ()
   assert.equal(app.elements.get('plateResult').style.display, 'block');
   assert.match(app.elements.get('plateList').innerHTML, /Итого: 100 кг/);
   assert.match(app.elements.get('plateList').innerHTML, /25 кг × 2 шт/);
+
+  app.elements.get('plateTargetWeight').value = '20';
+  app.call('calculatePlates');
+  assert.equal(app.elements.get('plateResult').style.display, 'block');
+  assert.match(app.elements.get('plateVisual').innerHTML, /bar-visual/);
+  assert.doesNotMatch(app.elements.get('plateVisual').innerHTML, /class="plate /);
+  assert.match(app.elements.get('plateList').innerHTML, /Итого: 20 кг/);
+
+  app.elements.get('plateTargetWeight').value = '17.5';
+  app.call('calculatePlates');
+  assert.equal(app.elements.get('plateResult').style.display, 'none');
+  assert.equal(app.elements.get('plateError').style.display, 'block');
+  assert.match(app.elements.get('plateError').textContent, /меньше веса грифа/);
 
   app.elements.get('plateTargetWeight').value = '101';
   app.call('calculatePlates');
