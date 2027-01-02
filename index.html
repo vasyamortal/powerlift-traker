@@ -984,7 +984,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
 
 <div class="tab-content" id="tab-progress">
   <div class="content">
-    
 
     <div class="chart-container">
       <div class="chart-header">
@@ -1137,6 +1136,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
         <label class="form-label">Целевой вес (кг)</label>
         <input type="number" class="form-input" id="plateTargetWeight" placeholder="100" step="0.5" oninput="calculatePlates()">
       </div>
+      <div id="plateError" role="status" style="display:none;color:var(--accent-red);font-size:13px;margin-bottom:10px;"></div>
       <div id="plateResult" style="display:none;">
         <div class="plate-visual" id="plateVisual"></div>
         <div class="plate-list" id="plateList"></div>
@@ -1230,7 +1230,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe 
   </div>
 </div>
 <script>
- 
+
 // ==================== TELEGRAM WEB APP ====================
 let telegramUser = null;
 let telegramUserId = 'guest';
@@ -1443,6 +1443,17 @@ function normalizeData() {
 
   if (typeof appData._lastModified !== 'number' || !Number.isFinite(appData._lastModified)) appData._lastModified = 0;
   if (!Array.isArray(appData.program)) appData.program = [];
+  const dayIds = new Set();
+  const exerciseIds = new Set();
+  appData.program.forEach(day => {
+    if (typeof day.id !== 'string' || !day.id.trim() || dayIds.has(day.id)) day.id = generateId();
+    dayIds.add(day.id);
+    if (!Array.isArray(day.exercises)) day.exercises = [];
+    day.exercises.forEach(ex => {
+      if (typeof ex.id !== 'string' || !ex.id.trim() || exerciseIds.has(ex.id)) ex.id = generateId();
+      exerciseIds.add(ex.id);
+    });
+  });
 }
 
 function rerenderAll() {
@@ -1624,6 +1635,7 @@ const RPE_OPTIONS = [
   { value: '8',   short: 'RPE 8',   full: '2 в запасе · RPE 8' },
   { value: '7.5', short: 'RPE 7.5', full: '2-3 в запасе · RPE 7.5' },
   { value: '7',   short: 'RPE 7',   full: '3 в запасе · RPE 7' },
+  { value: '6.5', short: 'RPE 6.5', full: '3-4 в запасе · RPE 6.5' },
   { value: '6',   short: 'RPE 6',   full: '4+ в запасе · RPE 6' }
 ];
 
@@ -1680,7 +1692,7 @@ function renderWarmupSetRow(exIdx, setIdx, set) {
         </div>
         <span class="set-sep">×</span>
         <div class="set-field">
-          <input type="number" class="set-input" value="${set.reps}" min="0"
+          <input type="number" class="set-input" value="${set.reps}" min="1"
             onchange="updateWarmupSet(${exIdx},${setIdx},'reps',this.value)"
             onfocus="this.select()">
           <div class="set-input-label">повт</div>
@@ -1693,7 +1705,16 @@ function renderWarmupSetRow(exIdx, setIdx, set) {
 }
 
 function updateWarmupSet(exIdx, setIdx, field, value) {
-  workoutSession.exercises[exIdx].warmupSets[setIdx][field] = parseFloat(value) || 0;
+  if (!workoutSession || (field !== 'weight' && field !== 'reps')) return;
+  const set = workoutSession.exercises[exIdx]?.warmupSets?.[setIdx];
+  const isEmpty = value === '' || (typeof value === 'string' && value.trim() === '');
+  const number = isEmpty ? NaN : Number(value);
+  if (!set || !validWorkoutNumber(number, field)) {
+    showToast('Введите корректное значение', 'error');
+    renderWorkoutContent();
+    return;
+  }
+  set[field] = number;
   saveWorkoutSession();
   renderWorkoutContent();
 }
@@ -1818,7 +1839,7 @@ function computeHistoryBreakdown(h) {
     });
   });
   return { baseTonnage, baseReps, auxTonnage, auxReps };
-}  
+}
 // ==================== DOTS CALCULATION ====================
 function calculateDOTS(gender, bodyWeight, total) {
   if (!bodyWeight || bodyWeight <= 0 || !total || total <= 0) return 0;
@@ -1959,8 +1980,9 @@ function updateCustomTimerPresetUI() {
 }
 
 function setTimer(seconds, btnEl = null) {
-  timerTarget = seconds;
-  timerSeconds = seconds;
+  const duration = Number(seconds);
+  timerTarget = Number.isFinite(duration) ? Math.max(0, duration) : 0;
+  timerSeconds = timerTarget;
   updateTimerDisplay();
   document.querySelectorAll('.rest-btn').forEach(b => b.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
@@ -2043,6 +2065,33 @@ function tickTimer() {
   }
 }
 
+function restartTimer(seconds = timerTarget, preserveTarget = false) {
+  clearInterval(timerInterval);
+  timerInterval = null;
+
+  const duration = Number(seconds);
+  if (!Number.isFinite(duration) || duration <= 0) {
+    timerTarget = 0;
+    timerSeconds = 0;
+    resetTimer();
+    return false;
+  }
+
+  if (!preserveTarget) timerTarget = duration;
+  timerSeconds = duration;
+  timerEndAt = Date.now() + duration * 1000;
+  timerRunning = true;
+
+  const startBtn = document.getElementById('timerStartBtn');
+  const display = document.getElementById('timerDisplay');
+  if (startBtn) startBtn.innerHTML = '⏸';
+  if (display) display.classList.add('running');
+
+  tickTimer();
+  if (timerRunning) timerInterval = setInterval(tickTimer, 250);
+  return timerRunning;
+}
+
 function toggleTimer() {
   const startBtn = document.getElementById('timerStartBtn');
   const display = document.getElementById('timerDisplay');
@@ -2077,16 +2126,7 @@ function toggleTimer() {
     timerSeconds = timerTarget || 90;
   }
 
-  timerRunning = true;
-  timerEndAt = Date.now() + timerSeconds * 1000;
-
-  if (startBtn) startBtn.innerHTML = '⏸';
-  if (display) display.classList.add('running');
-
-  clearInterval(timerInterval);
-
-  tickTimer();
-  timerInterval = setInterval(tickTimer, 250);
+  restartTimer(timerSeconds, true);
 }
 
 function resetTimer() {
@@ -2096,7 +2136,7 @@ function resetTimer() {
   timerRunning = false;
   timerEndAt = null;
 
-  timerSeconds = timerTarget;
+  timerSeconds = Number.isFinite(timerTarget) ? Math.max(0, timerTarget) : 0;
 
   const startBtn = document.getElementById('timerStartBtn');
   const display = document.getElementById('timerDisplay');
@@ -2155,52 +2195,172 @@ function saveWorkoutSession() {
   }
 }
 
+function validWorkoutNumber(value, type) {
+  if (value === '' || value === null || value === undefined) return false;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) return false;
+  if (type === 'reps') return Number.isInteger(number) && number > 0;
+  if (type === 'rpe') return number >= 6 && number <= 10 && (number * 2) % 1 === 0;
+  return type === 'weight';
+}
+
+function normalizeWorkoutSession(saved) {
+  if (!saved || typeof saved !== 'object' || !saved.session || typeof saved.session !== 'object') return null;
+  if (saved.version !== 1 && saved.version !== undefined && saved.version !== 0) return null;
+  if (saved.savedAt !== undefined && (!Number.isFinite(saved.savedAt) || saved.savedAt <= 0)) return null;
+
+  const session = saved.session;
+  if (!Array.isArray(session.exercises) || !Number.isInteger(session.dayIndex) || session.dayIndex < 0) return null;
+  if (typeof session.dayName !== 'string' || !session.dayName.trim()) return null;
+  if (typeof session.startTime !== 'string' || !Number.isFinite(Date.parse(session.startTime))) return null;
+  if (session.version !== 1 && session.version !== undefined && session.version !== 0) return null;
+  if (session.id !== undefined && (typeof session.id !== 'string' || !session.id.trim())) return null;
+  let needsMigration = saved.version !== 1 || saved.savedAt === undefined ||
+    !session.id || session.version !== 1;
+  if (!session.id) session.id = generateId();
+  if (session.programDayId !== undefined && (typeof session.programDayId !== 'string' || !session.programDayId.trim())) return null;
+  if (!session.programDayId && appData.program[session.dayIndex]?.id) {
+    session.programDayId = appData.program[session.dayIndex].id;
+    needsMigration = true;
+  }
+
+  const day = appData.program[session.dayIndex];
+  session.exercises.forEach((ex, index) => {
+    if (!ex || typeof ex !== 'object' || typeof ex.name !== 'string' || !ex.name.trim()) return;
+    if (!ex.exerciseId) {
+      needsMigration = true;
+      const match = day?.exercises?.[index];
+      ex.exerciseId = match?.name === ex.name && match.id
+        ? match.id
+        : `legacy-${session.dayIndex}-${index}-${ex.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+    }
+    if (!Array.isArray(ex.sets) || !validWorkoutNumber(ex.targetWeight, 'weight') ||
+        !validWorkoutNumber(ex.targetReps, 'reps')) return;
+    if (ex.isBase === undefined) { ex.isBase = false; needsMigration = true; }
+    if (ex.warmupSets === undefined) { ex.warmupSets = []; needsMigration = true; }
+    if (ex.plannedSetCount === undefined) needsMigration = true;
+    if (ex.plannedSets === undefined) needsMigration = true;
+    if (ex.targetRpe === undefined) { ex.targetRpe = null; needsMigration = true; }
+
+    ex.sets.forEach((set, setIndex) => {
+      if (!set || typeof set !== 'object' || !validWorkoutNumber(set.weight, 'weight') ||
+          !validWorkoutNumber(set.reps, 'reps')) return;
+      if (set.completed === undefined) { set.completed = false; needsMigration = true; }
+      if (set.rpe === undefined || set.rpe === null) { set.rpe = ''; needsMigration = true; }
+      if (set.planIndex === undefined && setIndex < (ex.plannedSetCount ?? ex.sets.length)) {
+        set.planIndex = setIndex;
+        needsMigration = true;
+      }
+    });
+    ex.plannedSetCount = Number.isInteger(ex.plannedSetCount) && ex.plannedSetCount >= 0
+      ? ex.plannedSetCount
+      : ex.sets.length;
+    if (ex.plannedSets === undefined) {
+      ex.plannedSets = ex.sets.slice(0, ex.plannedSetCount).map(set => ({ weight: ex.targetWeight, reps: ex.targetReps }));
+    }
+    ex.warmupSets.forEach(set => {
+      if (set && set.completed === undefined) { set.completed = false; needsMigration = true; }
+    });
+  });
+
+  const isValid = session.exercises.every(ex =>
+    ex && typeof ex.exerciseId === 'string' && ex.exerciseId.trim() &&
+    typeof ex.name === 'string' && ex.name.trim() &&
+    typeof ex.isBase === 'boolean' &&
+    Number.isInteger(ex.plannedSetCount) && ex.plannedSetCount >= 0 &&
+    (ex.targetRpe === null || validWorkoutNumber(ex.targetRpe, 'rpe')) &&
+    Array.isArray(ex.plannedSets) && ex.plannedSets.length === ex.plannedSetCount &&
+    ex.plannedSets.every(plan => plan &&
+      validWorkoutNumber(plan.weight, 'weight') && validWorkoutNumber(plan.reps, 'reps')) &&
+    Array.isArray(ex.sets) && Array.isArray(ex.warmupSets) &&
+    validWorkoutNumber(ex.targetWeight, 'weight') &&
+    validWorkoutNumber(ex.targetReps, 'reps') &&
+    ex.sets.every(set =>
+      set && validWorkoutNumber(set.weight, 'weight') &&
+      validWorkoutNumber(set.reps, 'reps') &&
+      typeof set.completed === 'boolean' &&
+      (set.rpe === '' || validWorkoutNumber(set.rpe, 'rpe')) &&
+      (set.planIndex === null || set.planIndex === undefined ||
+        (Number.isInteger(set.planIndex) && set.planIndex >= 0 && set.planIndex < ex.plannedSetCount))
+    ) &&
+    ex.warmupSets.every(set =>
+      set && validWorkoutNumber(set.weight, 'weight') &&
+      validWorkoutNumber(set.reps, 'reps') &&
+      typeof set.completed === 'boolean'
+    )
+  );
+  if (!isValid) return null;
+
+  session.version = 1;
+  return {
+    session,
+    selectedWorkoutDay: Number.isInteger(saved.selectedWorkoutDay) && saved.selectedWorkoutDay >= 0
+      ? saved.selectedWorkoutDay
+      : session.dayIndex,
+    needsMigration
+  };
+}
+
+function preserveWorkoutBackup(raw, suffix) {
+  const key = getWorkoutSessionKey() + '_' + suffix + '_' + Date.now();
+  try {
+    localStorage.setItem(key, raw);
+    return key;
+  } catch (error) {
+    console.error('Workout session backup error:', error);
+    return null;
+  }
+}
+
 function restoreWorkoutSession() {
   try {
     const raw = localStorage.getItem(getWorkoutSessionKey());
     if (!raw) return false;
 
     const saved = JSON.parse(raw);
-
-    if (
-      !saved ||
-      saved.version !== 1 ||
-      !saved.session ||
-      !Array.isArray(saved.session.exercises)
-    ) {
-      console.warn('Invalid workout session backup');
+    const restored = normalizeWorkoutSession(saved);
+    if (!restored) {
+      const backupKey = preserveWorkoutBackup(raw, 'corrupt');
+      console.error('Invalid workout session backup');
+      showToast(backupKey
+        ? 'Не удалось восстановить тренировку. Резервная копия сохранена.'
+        : 'Не удалось восстановить тренировку и создать резервную копию; исходные данные не удалены.', 'error');
       return false;
     }
 
-    workoutSession = saved.session;
-    selectedWorkoutDay = Number.isInteger(saved.selectedWorkoutDay)
-      ? saved.selectedWorkoutDay
-      : workoutSession.dayIndex;
+    if (restored.needsMigration) {
+      const backupKey = preserveWorkoutBackup(raw, 'migration');
+      if (!backupKey) {
+        showToast('Не удалось создать резервную копию тренировки.', 'error');
+        return false;
+      }
+    }
+
+    workoutSession = restored.session;
+    selectedWorkoutDay = restored.selectedWorkoutDay;
 
     previewWorkoutDay = null;
 
-    // Нормализация старых/неполных записей
-    workoutSession.exercises.forEach(ex => {
-      if (!Array.isArray(ex.sets)) ex.sets = [];
-      if (!Array.isArray(ex.warmupSets)) ex.warmupSets = [];
-
-      ex.sets.forEach(set => {
-        if (typeof set.completed !== 'boolean') {
-          set.completed = false;
-        }
-        if (set.rpe == null) set.rpe = '';
-      });
-
-      ex.warmupSets.forEach(set => {
-        if (typeof set.completed !== 'boolean') set.completed = false;
-        set.weight = toNum(set.weight, 0);
-        set.reps = toNum(set.reps, 0);
-      });
-    });
+    if (restored.needsMigration && !saveWorkoutSession()) {
+      workoutSession = null;
+      selectedWorkoutDay = null;
+      showToast('Не удалось сохранить восстановленную тренировку.', 'error');
+      return false;
+    }
 
     return true;
   } catch (error) {
+    let backupKey = null;
+    try {
+      const raw = localStorage.getItem(getWorkoutSessionKey());
+      if (raw) backupKey = preserveWorkoutBackup(raw, 'corrupt');
+    } catch (backupError) {
+      console.error('Workout session backup error:', backupError);
+    }
     console.error('Workout session restore error:', error);
+    showToast(backupKey
+      ? 'Не удалось восстановить тренировку. Резервная копия сохранена.'
+      : 'Не удалось восстановить тренировку; исходные данные не удалены.', 'error');
     return false;
   }
 }
@@ -2276,7 +2436,7 @@ function openWorkoutPreview(index) {
       <div class="preview-ex-row">
         <div>
           <div style="font-size:14px;font-weight:600;">${i + 1}. ${escapeHtml(ex.name)}</div>
-          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${ex.sets} × ${ex.reps} @ ${w} кг</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${escapeHtml(ex.sets)} × ${escapeHtml(ex.reps)} @ ${w} кг</div>
         </div>
         ${isB ? '<span class="preview-badge-base">База</span>' : ''}
       </div>
@@ -2315,6 +2475,23 @@ function backToDaySelection() {
 function startWorkoutSession(dayIndex) {
   const day = appData.program[dayIndex];
   if (!day || !Array.isArray(day.exercises)) return;
+  const invalidExercise = day.exercises.some(ex =>
+    !ex || typeof ex.id !== 'string' || !ex.id.trim() ||
+    typeof ex.name !== 'string' || !ex.name.trim() ||
+    !Number.isInteger(Number(ex.sets)) || Number(ex.sets) < 0 ||
+    !validWorkoutNumber(ex.reps, 'reps') ||
+    (ex.weightMode === 'percent' &&
+      (!validWorkoutNumber(ex.oneRm, 'weight') ||
+       !Number.isFinite(Number(ex.oneRmPercent)) ||
+       Number(ex.oneRmPercent) <= 0 ||
+       Number(ex.oneRmPercent) > 100)) ||
+    (ex.weightMode !== 'percent' && !validWorkoutNumber(ex.fixedWeight, 'weight')) ||
+    (ex.targetRpe != null && !validWorkoutNumber(ex.targetRpe, 'rpe'))
+  );
+  if (invalidExercise) {
+    showToast('В программе есть упражнение с некорректными параметрами.', 'error');
+    return;
+  }
 
   if (workoutSession) {
     const replace = confirm(
@@ -2329,8 +2506,10 @@ function startWorkoutSession(dayIndex) {
   previewWorkoutDay = null;
 
   workoutSession = {
+    id: generateId(),
     version: 1,
     dayIndex,
+    programDayId: day.id,
     dayName: day.name,
     startTime: new Date().toISOString(),
     exercises: day.exercises.map(ex => {
@@ -2341,15 +2520,22 @@ function startWorkoutSession(dayIndex) {
         name: ex.name,
         targetReps: ex.reps,
         targetWeight: weight,
+        plannedSetCount: Math.max(0, Number(ex.sets) || 0),
+        plannedSets: Array.from(
+          { length: Math.max(0, Number(ex.sets) || 0) },
+          () => ({ weight, reps: ex.reps })
+        ),
+        targetRpe: validWorkoutNumber(ex.targetRpe, 'rpe') ? Number(ex.targetRpe) : null,
         isBase: isBaseExercise(ex),
         warmupSets: [],
         sets: Array.from(
           { length: Math.max(0, Number(ex.sets) || 0) },
-          () => ({
+          (_, planIndex) => ({
             weight,
             reps: ex.reps,
             completed: false,
-            rpe: ''
+            rpe: '',
+            planIndex
           })
         )
       };
@@ -2366,11 +2552,14 @@ function startWorkoutSession(dayIndex) {
 
 
 function calculateExerciseWeight(ex) {
-  if (ex.weightMode === 'percent' && ex.oneRm) {
-    let w = ex.oneRm * (ex.oneRmPercent / 100);
-    return Math.round(w / 2.5) * 2.5;
+  if (ex.weightMode === 'percent') {
+    const oneRm = Number(ex.oneRm);
+    const percent = Number(ex.oneRmPercent);
+    if (!Number.isFinite(oneRm) || oneRm < 0 || !Number.isFinite(percent) || percent <= 0) return 0;
+    return Math.round((oneRm * percent / 100) / 2.5) * 2.5;
   }
-  return ex.fixedWeight || 0;
+  const weight = Number(ex.fixedWeight);
+  return Number.isFinite(weight) && weight >= 0 ? weight : 0;
 }
 
 function renderWorkoutContent() {
@@ -2395,8 +2584,8 @@ function renderWorkoutContent() {
       }
     });
     const exAvgRpe = exRpeCnt > 0 ? (exRpeSum / exRpeCnt).toFixed(1) : '—';
-    
-   
+
+
        const warmupHtml = `
       <div class="warmup-block">
         <div class="warmup-header">
@@ -2416,11 +2605,12 @@ function renderWorkoutContent() {
           : '<div class="warmup-empty">Нет разминочных подходов</div>'}
       </div>
     `;
+    const targetRpeLabel = validWorkoutNumber(ex.targetRpe, 'rpe') ? ` · RPE ${Number(ex.targetRpe)}` : '';
     card.innerHTML = `
       <div class="exercise-header">
         <div>
-          <div class="exercise-name">${ex.name}</div>
-          <div class="exercise-meta">Цель: ${ex.sets.length} × ${ex.targetReps} @ ${ex.targetWeight} кг</div>
+          <div class="exercise-name">${escapeHtml(ex.name)}</div>
+          <div class="exercise-meta">Цель: ${ex.plannedSetCount ?? ex.sets.length} × ${ex.targetReps} @ ${ex.targetWeight} кг${targetRpeLabel}</div>
         </div>
         <button class="weight-up-btn" onclick="incrementExerciseWeight(${exIdx})">+2.5 кг</button>
       </div>
@@ -2460,7 +2650,7 @@ function renderSetRow(exIdx, setIdx, set) {
         </div>
         <span class="set-sep">×</span>
         <div class="set-field">
-          <input type="number" class="set-input" value="${set.reps}" min="0"
+          <input type="number" class="set-input" value="${set.reps}" min="1"
             onchange="updateSet(${exIdx},${setIdx},'reps',this.value)"
             onfocus="this.select()">
           <div class="set-input-label">повт</div>
@@ -2488,21 +2678,15 @@ function updateSet(exIdx, setIdx, field, value) {
 
   if (!set) return;
 
-  if (field === 'rpe') {
-    set.rpe = value;
-  } else if (field === 'weight' || field === 'reps') {
-    const number = Number(value);
-
-    if (!Number.isFinite(number) || number < 0) {
-      showToast('Введите корректное значение', 'error');
-      renderWorkoutContent();
-      return;
-    }
-
-    set[field] = number;
-  } else {
+  if (field !== 'rpe' && field !== 'weight' && field !== 'reps') return;
+  const input = value === '' && field === 'rpe' ? '' : Number(value);
+  const isEmpty = value === '' || (typeof value === 'string' && value.trim() === '');
+  if (field === 'rpe' && input === '') set.rpe = '';
+  else if (isEmpty || !validWorkoutNumber(input, field)) {
+    showToast('Введите корректное значение', 'error');
+    renderWorkoutContent();
     return;
-  }
+  } else set[field] = field === 'rpe' ? String(input) : input;
 
   saveWorkoutSession();
   renderWorkoutContent();
@@ -2519,8 +2703,7 @@ function toggleSet(exIdx, setIdx) {
   saveWorkoutSession();
 
   if (set.completed && timerTarget > 0) {
-    timerSeconds = timerTarget;
-    if (!timerRunning) toggleTimer();
+    restartTimer(timerTarget);
   }
   renderWorkoutContent();
 }
@@ -2537,7 +2720,8 @@ function addSet(exIdx) {
     weight: lastSet ? lastSet.weight : ex.targetWeight,
     reps: lastSet ? lastSet.reps : ex.targetReps,
     completed: false,
-    rpe: ''
+    rpe: '',
+    planIndex: null
   });
 
   saveWorkoutSession();
@@ -2634,17 +2818,42 @@ function finishWorkout() {
   const session = {
     id: generateId(),
     date: new Date().toISOString(),
+    programDayId: workoutSession.programDayId,
     dayName: workoutSession.dayName,
-         exercises: workoutSession.exercises.map(ex => ({
+    exercises: workoutSession.exercises.map(ex => ({
+      exerciseId: ex.exerciseId,
       name: ex.name,
+      plannedWeight: ex.plannedWeight ?? ex.plannedSets?.[0]?.weight ?? ex.targetWeight,
+      plannedSetCount: ex.plannedSetCount ?? ex.sets.length,
       targetReps: ex.targetReps,
+      targetRpe: ex.targetRpe ?? null,
       isBase: !!ex.isBase,
       // Только выполненные разминочные; в статистику/прогрессию они не идут
       warmupSets: (ex.warmupSets || []).filter(s => s.completed).map(s => ({ weight: s.weight, reps: s.reps })),
+      plannedSets: (ex.plannedSets || ex.sets.map(s => ({ weight: ex.targetWeight, reps: ex.targetReps }))).map((plan, index) => {
+        const actual = ex.sets.find(set => set.planIndex === index);
+        const completed = !!actual?.completed;
+        const status = !completed
+          ? 'skipped'
+          : actual.reps < plan.reps ? 'partial' : 'completed';
+        return {
+          plannedWeight: plan.weight,
+          plannedReps: plan.reps,
+          actualWeight: completed ? actual.weight : null,
+          actualReps: completed ? actual.reps : null,
+          rpe: completed && actual.rpe !== '' && actual.rpe != null ? String(actual.rpe) : null,
+          planIndex: index,
+          status
+        };
+      }),
       sets: ex.sets.filter(s => s.completed).map(s => ({
         weight: s.weight,
         reps: s.reps,
-        rpe: (s.rpe !== '' && s.rpe != null) ? String(s.rpe) : null
+        rpe: (s.rpe !== '' && s.rpe != null) ? String(s.rpe) : null,
+        status: s.reps < (ex.targetReps || 0) ? 'partial' : 'completed',
+        planIndex: s.planIndex,
+        plannedWeight: ex.plannedSets?.[s.planIndex]?.weight ?? ex.plannedWeight ?? ex.targetWeight,
+        plannedReps: ex.plannedSets?.[s.planIndex]?.reps ?? ex.targetReps
       }))
     }))
   };
@@ -2665,35 +2874,90 @@ function finishWorkout() {
   showWorkoutCompleteModal(session);
 }
 
+let pendingProgressionRecommendations = [];
+
+function getProgressionRecommendations(session) {
+  return session.exercises.map(ex => {
+    const programEx = findExerciseInProgram(ex.exerciseId);
+    const plans = ex.plannedSets || [];
+    const completedPlans = plans.filter(plan => plan.status === 'completed');
+    const hasMissedPlan = plans.some(plan => plan.status !== 'completed');
+    const recommendation = {
+      exerciseId: ex.exerciseId,
+      name: ex.name,
+      action: 'insufficient',
+      delta: 0,
+      reason: ''
+    };
+
+    if (!programEx || !plans.length || !ex.sets.length) {
+      recommendation.reason = 'Недостаточно данных для сравнения с планом.';
+      return recommendation;
+    }
+    const sameTargetRpe = (programEx.targetRpe == null && ex.targetRpe == null) ||
+      Number(programEx.targetRpe) === Number(ex.targetRpe);
+    if (Number(programEx.sets) !== Number(ex.plannedSetCount) ||
+        Number(programEx.reps) !== Number(ex.targetReps) ||
+        calculateExerciseWeight(programEx) !== Number(ex.plannedWeight) ||
+        !sameTargetRpe) {
+      recommendation.reason = 'Программа изменена после тренировки; сравнение неприменимо.';
+      return recommendation;
+    }
+    if (hasMissedPlan || completedPlans.length !== plans.length) {
+      recommendation.action = 'hold';
+      recommendation.reason = 'План выполнен частично; нагрузка не повышается.';
+      return recommendation;
+    }
+    const targetRpe = Number(programEx.targetRpe);
+    const actualRpes = completedPlans.map(plan => Number(plan.rpe));
+    if (!Number.isFinite(targetRpe) || targetRpe < 6 || targetRpe > 10 ||
+        actualRpes.some(rpe => !Number.isFinite(rpe) || rpe < 6 || rpe > 10)) {
+      recommendation.reason = 'Задайте целевой RPE и укажите RPE выполненных подходов.';
+      return recommendation;
+    }
+
+    const averageRpe = actualRpes.reduce((sum, rpe) => sum + rpe, 0) / actualRpes.length;
+    const increment = Number(programEx.increment);
+    if (!Number.isFinite(increment) || increment <= 0) {
+      recommendation.reason = 'Не задан корректный шаг изменения веса.';
+      return recommendation;
+    }
+    recommendation.delta = averageRpe < targetRpe ? increment : averageRpe > targetRpe ? -increment : 0;
+    recommendation.action = recommendation.delta > 0 ? 'increase'
+      : recommendation.delta < 0 ? 'decrease' : 'hold';
+    recommendation.reason = `Выполнено ${plans.length}/${plans.length} подходов; средний RPE ${averageRpe.toFixed(1)} при целевом ${targetRpe}.`;
+    return recommendation;
+  });
+}
+
 function showWorkoutCompleteModal(session) {
   const body = document.getElementById('modalBody');
-  let suggestions = '';
-  session.exercises.forEach(ex => {
-    if (ex.sets.length > 0) {
-      const allCompleted = ex.sets.every(s => s.reps >= (ex.targetReps || 0));
-      if (allCompleted) {
-        const newWeight = Math.round((ex.sets[0].weight + 2.5) / 2.5) * 2.5;
-        suggestions += `
-          <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
-            <span style="font-size:13px;">${escapeHtml(ex.name)}</span>
-            <span style="font-size:13px;color:var(--accent-green);font-weight:600;">${ex.sets[0].weight} → ${newWeight} кг</span>
-          </div>
-        `;
-      }
-    }
-  });
+  pendingProgressionRecommendations = getProgressionRecommendations(session);
+  const labels = { increase: 'Увеличить', hold: 'Сохранить', decrease: 'Уменьшить', insufficient: 'Недостаточно данных' };
+  const recommendations = pendingProgressionRecommendations.map(item => {
+    const programEx = findExerciseInProgram(item.exerciseId);
+    const currentWeight = programEx ? calculateExerciseWeight(programEx) : null;
+    const nextWeight = currentWeight === null ? null : Math.max(0, currentWeight + item.delta);
+    const change = item.delta && nextWeight !== null ? ` · ${currentWeight} → ${nextWeight} кг` : '';
+    return `<div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
+      <span style="font-size:13px;">${escapeHtml(item.name)} — ${labels[item.action]}${change}<br><small>${escapeHtml(item.reason)}</small></span>
+    </div>`;
+  }).join('');
+  const canApplyProgression = pendingProgressionRecommendations.some(item =>
+    item.action === 'increase' || item.action === 'decrease'
+  );
   body.innerHTML = `
     <div class="modal-handle"></div>
     <div class="modal-title">🎉 Тренировка завершена!</div>
     <div style="text-align:center;margin-bottom:16px;">
       <div style="font-size:14px;color:var(--text-secondary);">КПШ: <strong style="color:var(--accent-green);">${session.totalReps}</strong> | Тоннаж: <strong style="color:var(--accent-green);">${session.totalTonnage} кг</strong></div>
     </div>
-    ${suggestions ? `
+    ${recommendations ? `
       <div style="margin-bottom:12px;">
-        <div style="font-size:14px;font-weight:600;margin-bottom:8px;">Предложения по прогрессии:</div>
-        ${suggestions}
+        <div style="font-size:14px;font-weight:600;margin-bottom:8px;">Рекомендации по прогрессии:</div>
+        ${recommendations}
       </div>
-      <button class="btn-primary" onclick="applyProgression()">✅ Применить прибавку</button>
+      ${canApplyProgression ? '<button class="btn-primary" onclick="applyProgression()">✅ Применить рекомендации</button>' : ''}
     ` : ''}
     <button class="btn-secondary" onclick="closeModal(); setTimeout(() => shareReport('workout', 0), 250);" style="margin-top:8px;">📤 Отправить отчёт</button>
     <button class="btn-secondary" onclick="closeModal()">Закрыть</button>
@@ -2705,38 +2969,41 @@ function showWorkoutCompleteModal(session) {
 }
 
 function applyProgression() {
-  if (!appData.history[0]) return;
-  const session = appData.history[0];
-  session.exercises.forEach(ex => {
-    if (ex.sets.length > 0) {
-      const programEx = findExerciseInProgram(ex.name);
-      if (programEx) {
-        const allCompleted = ex.sets.every(s => s.reps >= (ex.targetReps || programEx.reps || 0));
-        if (allCompleted) {
-          programEx.fixedWeight = Math.round((programEx.fixedWeight + 2.5) / 2.5) * 2.5;
-          if (!appData.oneRepMax[ex.name]) appData.oneRepMax[ex.name] = 0;
-          const estimated1RM = Math.round(programEx.fixedWeight * (1 + programEx.reps / 30));
-          if (estimated1RM > appData.oneRepMax[ex.name]) appData.oneRepMax[ex.name] = estimated1RM;
-        }
-      }
+  const changesToApply = pendingProgressionRecommendations.filter(item =>
+    item.action === 'increase' || item.action === 'decrease'
+  );
+  if (!changesToApply.length) return;
+
+  changesToApply.forEach(item => {
+    const programEx = findExerciseInProgram(item.exerciseId);
+    if (!programEx) return;
+
+    const nextWeight = Math.max(0, calculateExerciseWeight(programEx) + item.delta);
+    if (programEx.weightMode === 'percent') {
+      const percent = Number(programEx.oneRmPercent);
+      if (Number.isFinite(percent) && percent > 0) programEx.oneRm = nextWeight * 100 / percent;
+    } else {
+      programEx.fixedWeight = nextWeight;
     }
   });
+  pendingProgressionRecommendations = [];
   saveData();
   closeModal();
-  showToast('Веса обновлены для следующей тренировки!');
+  showToast('Рекомендации применены для следующей тренировки.');
 }
 
-function findExerciseInProgram(name) {
+function findExerciseInProgram(exerciseId) {
+  if (!exerciseId) return null;
   for (const day of appData.program) {
-    for (const ex of day.exercises) { if (ex.name === name) return ex; }
+    for (const ex of day.exercises) { if (ex.id === exerciseId) return ex; }
   }
   return null;
 }
 
 // ==================== PROGRAM TAB ====================
 function escapeHtml(str) {
-  return String(str || '').replace(/[&<>"']/g, m => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": "\'"
+  return String(str ?? '').replace(/[&<>"']/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[m]));
 }
 
@@ -2795,10 +3062,10 @@ function renderProgramExercise(dayIdx, exIdx, ex) {
         </div>
       </div>
       <div class="program-exercise-details">
-        <span class="detail-tag">${ex.sets} подходов</span>
-        <span class="detail-tag">${ex.reps} повторений</span>
+        <span class="detail-tag">${escapeHtml(ex.sets)} подходов</span>
+        <span class="detail-tag">${escapeHtml(ex.reps)} повторений</span>
         <span class="detail-tag">${weight} кг (${ex.weightMode === 'percent' ? '%' : 'фикс'})</span>
-        ${ex.increment ? `<span class="detail-tag">+${ex.increment} кг</span>` : ''}
+        ${ex.increment ? `<span class="detail-tag">+${escapeHtml(ex.increment)} кг</span>` : ''}
       </div>
     </div>
   `;
@@ -2887,6 +3154,9 @@ function openAddExerciseModal(dayIdx) {
     <div class="form-group"><label class="form-label">Название</label><input type="text" class="form-input" id="newExName" placeholder="Жим лёжа"></div>
     <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="newExSets" value="4" min="1" max="20"></div>
     <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="newExReps" value="5" min="1" max="50"></div>
+    <div class="form-group"><label class="form-label">Целевой RPE</label><select class="form-input" id="newExTargetRpe">
+      <option value="">Не задан</option>${RPE_OPTIONS.filter(option => option.value !== '').map(option => `<option value="${option.value}">${option.short}</option>`).join('')}
+    </select></div>
     <div class="form-group">
       <label class="form-label">Режим расчёта веса</label>
       <div class="weight-mode-group">
@@ -2938,6 +3208,9 @@ function addExercise(dayIdx) {
     increment: parseFloat(currentWeightMode === 'fixed' ? document.getElementById('newExIncrement').value : document.getElementById('newExIncrementP').value) || 2.5,
     oneRmPercent: currentWeightMode === 'percent' ? parseInt(document.getElementById('newExPercent').value) || 75 : 75,
     oneRm: currentWeightMode === 'percent' ? parseFloat(document.getElementById('newExOneRm').value) || 100 : 0,
+    targetRpe: document.getElementById('newExTargetRpe').value === ''
+      ? null
+      : Number(document.getElementById('newExTargetRpe').value),
     isBase: isBaseEl ? isBaseEl.checked : false
   };
   appData.program[dayIdx].exercises.push(ex);
@@ -2957,8 +3230,12 @@ function openEditExerciseModal(dayIdx, exIdx) {
       <button class="modal-close-chip" onclick="closeModal()">✕ Отмена</button>
     </div>
     <div class="form-group"><label class="form-label">Название</label><input type="text" class="form-input" id="editExName" value="${escapeHtml(ex.name)}"></div>
-    <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="editExSets" value="${ex.sets}" min="1" max="20"></div>
-    <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="editExReps" value="${ex.reps}" min="1" max="50"></div>
+    <div class="form-group"><label class="form-label">Количество подходов</label><input type="number" class="form-input" id="editExSets" value="${escapeHtml(ex.sets)}" min="1" max="20"></div>
+    <div class="form-group"><label class="form-label">Целевые повторения</label><input type="number" class="form-input" id="editExReps" value="${escapeHtml(ex.reps)}" min="1" max="50"></div>
+    <div class="form-group"><label class="form-label">Целевой RPE</label><select class="form-input" id="editExTargetRpe">
+      <option value=""${ex.targetRpe == null ? ' selected' : ''}>Не задан</option>
+      ${RPE_OPTIONS.filter(option => option.value !== '').map(option => `<option value="${option.value}"${Number(ex.targetRpe) === Number(option.value) ? ' selected' : ''}>${option.short}</option>`).join('')}
+    </select></div>
     <div class="form-group">
       <label class="form-label">Режим расчёта веса</label>
       <div class="weight-mode-group">
@@ -2974,13 +3251,13 @@ function openEditExerciseModal(dayIdx, exIdx) {
       <div style="font-size:11px;color:var(--text-tertiary);margin-top:6px;">Учитывается отдельно в статистике СБД и отчётах</div>
     </div>
     <div id="editFixedFields" style="display:${ex.weightMode === 'fixed' ? 'block' : 'none'};">
-      <div class="form-group"><label class="form-label">Рабочий вес (кг)</label><input type="number" class="form-input" id="editExWeight" value="${ex.fixedWeight}" step="2.5" min="0"></div>
-      <div class="form-group"><label class="form-label">Автоприбавка (кг)</label><input type="number" class="form-input" id="editExIncrement" value="${ex.increment || 2.5}" step="0.5" min="0"></div>
+      <div class="form-group"><label class="form-label">Рабочий вес (кг)</label><input type="number" class="form-input" id="editExWeight" value="${escapeHtml(ex.fixedWeight)}" step="2.5" min="0"></div>
+      <div class="form-group"><label class="form-label">Автоприбавка (кг)</label><input type="number" class="form-input" id="editExIncrement" value="${escapeHtml(ex.increment || 2.5)}" step="0.5" min="0"></div>
     </div>
     <div id="editPercentFields" style="display:${ex.weightMode === 'percent' ? 'block' : 'none'};">
-      <div class="form-group"><label class="form-label">1ПМ (кг)</label><input type="number" class="form-input" id="editExOneRm" value="${ex.oneRm || 100}" step="2.5" min="0"></div>
-      <div class="form-group"><label class="form-label">Процент от 1ПМ (%)</label><input type="number" class="form-input" id="editExPercent" value="${ex.oneRmPercent || 75}" min="30" max="100"></div>
-      <div class="form-group"><label class="form-label">Автоприбавка (кг)</label><input type="number" class="form-input" id="editExIncrementP" value="${ex.increment || 2.5}" step="0.5" min="0"></div>
+      <div class="form-group"><label class="form-label">1ПМ (кг)</label><input type="number" class="form-input" id="editExOneRm" value="${escapeHtml(ex.oneRm || 100)}" step="2.5" min="0"></div>
+      <div class="form-group"><label class="form-label">Процент от 1ПМ (%)</label><input type="number" class="form-input" id="editExPercent" value="${escapeHtml(ex.oneRmPercent || 75)}" min="30" max="100"></div>
+      <div class="form-group"><label class="form-label">Автоприбавка (кг)</label><input type="number" class="form-input" id="editExIncrementP" value="${escapeHtml(ex.increment || 2.5)}" step="0.5" min="0"></div>
     </div>
     <button class="btn-primary" onclick="saveExercise(${dayIdx},${exIdx})">Сохранить</button>
     <button class="btn-secondary" onclick="closeModal()">Отмена</button>
@@ -3001,6 +3278,8 @@ function saveExercise(dayIdx, exIdx) {
   ex.name = document.getElementById('editExName').value.trim() || ex.name;
   ex.sets = parseInt(document.getElementById('editExSets').value) || ex.sets;
   ex.reps = parseInt(document.getElementById('editExReps').value) || ex.reps;
+  const targetRpe = document.getElementById('editExTargetRpe').value;
+  ex.targetRpe = targetRpe === '' ? null : Number(targetRpe);
   ex.weightMode = currentWeightMode;
   if (currentWeightMode === 'fixed') {
     ex.fixedWeight = parseFloat(document.getElementById('editExWeight').value) || 0;
@@ -3098,7 +3377,7 @@ function renderCustomRecords() {
   container.innerHTML = records.map((rec, idx) => `
     <div style="display:flex;align-items:center;gap:6px;padding:10px 12px;background:rgba(0,0,0,0.3);border-radius:var(--radius-xs);margin-bottom:6px;">
       <div style="flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(rec.name || '')}</div>
-      <div style="font-size:15px;font-weight:700;color:var(--accent-green);white-space:nowrap;">${rec.weight} кг</div>
+      <div style="font-size:15px;font-weight:700;color:var(--accent-green);white-space:nowrap;">${escapeHtml(rec.weight)} кг</div>
       <button class="btn-small" style="padding:4px 8px;font-size:11px;" onclick="openAddCustomRecordModal(${idx})">✏️</button>
       <button class="btn-small" style="padding:4px 8px;font-size:11px;color:#FF3B30;" onclick="deleteCustomRecord(${idx})">✕</button>
     </div>
@@ -3156,7 +3435,7 @@ function openAddCustomRecordModal(editIdx = -1) {
     </div>
     <div class="form-group">
       <label class="form-label">Вес (кг)</label>
-      <input type="number" class="form-input" id="customRecordWeight" value="${rec.weight || ''}" step="0.5" min="0" placeholder="85">
+      <input type="number" class="form-input" id="customRecordWeight" value="${escapeHtml(rec.weight || '')}" step="0.5" min="0" placeholder="85">
     </div>
     <button class="btn-primary" onclick="saveCustomRecord(${editIdx})">${isEdit ? 'Сохранить' : 'Добавить'}</button>
     <button class="btn-secondary" onclick="closeModal()">Отмена</button>
@@ -3203,14 +3482,14 @@ function openProfileModal() {
         <button class="weight-mode-btn ${p.gender === 'female' ? 'active' : ''}" onclick="setGenderUI('female', this)">Женский</button>
       </div>
     </div>
-    <div class="form-group"><label class="form-label">Собственный вес (кг)</label><input type="number" class="form-input" id="profileBodyWeight" value="${p.bodyWeight || 80}" step="0.1" oninput="previewDOTS()"></div>
-    <div class="form-group"><label class="form-label">Рост (см)</label><input type="number" class="form-input" id="profileHeight" value="${p.height || 175}" step="1" min="100" max="250"></div>
+    <div class="form-group"><label class="form-label">Собственный вес (кг)</label><input type="number" class="form-input" id="profileBodyWeight" value="${escapeHtml(p.bodyWeight || 80)}" step="0.1" oninput="previewDOTS()"></div>
+    <div class="form-group"><label class="form-label">Рост (см)</label><input type="number" class="form-input" id="profileHeight" value="${escapeHtml(p.height || 175)}" step="1" min="100" max="250"></div>
     <div class="form-group"><label class="form-label">Весовая категория</label><input type="text" class="form-input" id="profileCategory" value="${escapeHtml(p.category || '')}" placeholder="напр. 83 кг"></div>
     <div class="section-divider"></div>
     <div style="font-size:14px;font-weight:600;margin-bottom:12px;">Рекорды 1ПМ</div>
-    <div class="form-group"><label class="form-label">Присед (кг)</label><input type="number" class="form-input" id="profileSquat" value="${p.records.squat || 0}" step="2.5" oninput="previewDOTS()"></div>
-    <div class="form-group"><label class="form-label">Жим лёжа (кг)</label><input type="number" class="form-input" id="profileBench" value="${p.records.bench || 0}" step="2.5" oninput="previewDOTS()"></div>
-    <div class="form-group"><label class="form-label">Становая тяга (кг)</label><input type="number" class="form-input" id="profileDeadlift" value="${p.records.deadlift || 0}" step="2.5" oninput="previewDOTS()"></div>
+    <div class="form-group"><label class="form-label">Присед (кг)</label><input type="number" class="form-input" id="profileSquat" value="${escapeHtml(p.records.squat || 0)}" step="2.5" oninput="previewDOTS()"></div>
+    <div class="form-group"><label class="form-label">Жим лёжа (кг)</label><input type="number" class="form-input" id="profileBench" value="${escapeHtml(p.records.bench || 0)}" step="2.5" oninput="previewDOTS()"></div>
+    <div class="form-group"><label class="form-label">Становая тяга (кг)</label><input type="number" class="form-input" id="profileDeadlift" value="${escapeHtml(p.records.deadlift || 0)}" step="2.5" oninput="previewDOTS()"></div>
     <div id="dotsPreview" style="text-align:center;padding:12px;background:rgba(0,212,255,0.06);border-radius:var(--radius-xs);margin-bottom:12px;">
       <div style="font-size:12px;color:var(--text-secondary);">DOTS:</div>
       <div style="font-size:24px;font-weight:800;color:var(--accent-blue);" id="dotsPreviewValue">0</div>
@@ -3500,7 +3779,7 @@ function openManualPointModal() {
       <div style="font-size:13px;font-weight:600;margin-bottom:8px;">Внесённые точки:</div>
       ${appData.manualPoints.map((mp, i) => `
         <div class="flex-between" style="padding:6px 0;border-bottom:1px solid var(--border);">
-          <span style="font-size:12px;color:var(--text-secondary);">${mp.date} — ${escapeHtml(mp.exercise)}: ${mp.weight}кг × ${mp.reps}</span>
+          <span style="font-size:12px;color:var(--text-secondary);">${escapeHtml(mp.date)} — ${escapeHtml(mp.exercise)}: ${escapeHtml(mp.weight)}кг × ${escapeHtml(mp.reps)}</span>
           <button class="btn-small" style="color:#FF3B30;padding:4px 8px;font-size:11px;" onclick="deleteManualPoint(${i})">✕</button>
         </div>
       `).join('')}
@@ -3557,14 +3836,14 @@ function renderHistory() {
       h.exercises.forEach(ex => {
         if (ex.sets && ex.sets.length > 0) {
           const warmupLine = (ex.warmupSets && ex.warmupSets.length > 0)
-            ? `<div class="history-set-row" style="color:var(--text-tertiary);font-style:italic;">🔥 Разминка: ${ex.warmupSets.map(s => `${s.weight}×${s.reps}`).join(' · ')}</div>`
+            ? `<div class="history-set-row" style="color:var(--text-tertiary);font-style:italic;">🔥 Разминка: ${ex.warmupSets.map(s => `${escapeHtml(s.weight)}×${escapeHtml(s.reps)}`).join(' · ')}</div>`
             : '';
           detailsHTML += `<div class="history-exercise-block">
             <div class="history-exercise-name">${escapeHtml(ex.name)}</div>
             ${warmupLine}
             ${ex.sets.map((s, si) => {
               const rpePart = formatRpeLabel(s.rpe);
-              return `<div class="history-set-row"><span style="color:var(--text-tertiary);">${si + 1}.</span> ${s.weight} кг × ${s.reps} повт${rpePart ? ' <span style="color:var(--accent-green);">(' + rpePart + ')</span>' : ''}</div>`;
+              return `<div class="history-set-row"><span style="color:var(--text-tertiary);">${si + 1}.</span> ${escapeHtml(s.weight)} кг × ${escapeHtml(s.reps)} повт${rpePart ? ' <span style="color:var(--accent-green);">(' + escapeHtml(rpePart) + ')</span>' : ''}</div>`;
             }).join('')}
           </div>`;
         }
@@ -3581,13 +3860,13 @@ function renderHistory() {
           </div>
         </div>
         <div class="history-stats">
-          <div class="history-stat">КПШ: <span>${h.totalReps || 0}</span></div>
-          <div class="history-stat">Тоннаж: <span>${h.totalTonnage || 0} кг</span></div>
-          <div class="history-stat">Ср.вес: <span>${h.avgWeight || 0} кг</span></div>
+          <div class="history-stat">КПШ: <span>${escapeHtml(h.totalReps || 0)}</span></div>
+          <div class="history-stat">Тоннаж: <span>${escapeHtml(h.totalTonnage || 0)} кг</span></div>
+          <div class="history-stat">Ср.вес: <span>${escapeHtml(h.avgWeight || 0)} кг</span></div>
         </div>
         <div class="history-stats" style="margin-top:4px;">
-          <div class="history-stat">🏆 База: <span>${fmtTonnage(bd.baseTonnage)}</span> (${bd.baseReps} КПШ)</div>
-          <div class="history-stat">🔧 Подсобка: <span>${fmtTonnage(bd.auxTonnage)}</span> (${bd.auxReps} КПШ)</div>
+          <div class="history-stat">🏆 База: <span>${escapeHtml(fmtTonnage(bd.baseTonnage))}</span> (${escapeHtml(bd.baseReps)} КПШ)</div>
+          <div class="history-stat">🔧 Подсобка: <span>${escapeHtml(fmtTonnage(bd.auxTonnage))}</span> (${escapeHtml(bd.auxReps)} КПШ)</div>
         </div>
         <div class="history-actions">
           <button class="history-action-btn" onclick="toggleHistoryDetails(${idx})">📖 Детали</button>
@@ -3652,20 +3931,51 @@ function setBarbell(weight, btn) {
 }
 
 function calculatePlates() {
-  const target = parseFloat(document.getElementById('plateTargetWeight').value);
-  if (!target || target <= barbellWeight) {
-    document.getElementById('plateResult').style.display = 'none';
+  const input = document.getElementById('plateTargetWeight').value;
+  const target = input === '' ? NaN : Number(input);
+  const result = document.getElementById('plateResult');
+  const error = document.getElementById('plateError');
+  error.style.display = 'none';
+  error.textContent = '';
+
+  if (!Number.isFinite(target)) {
+    result.style.display = 'none';
     return;
   }
+
+  if (target < barbellWeight) {
+    result.style.display = 'none';
+    error.textContent = `Целевой вес недостижим: он меньше веса грифа (${barbellWeight} кг).`;
+    error.style.display = 'block';
+    return;
+  }
+
   const totalPlateWeight = target - barbellWeight;
   const perSide = totalPlateWeight / 2;
+  const nearestPlateStep = Math.round(perSide / 1.25) * 1.25;
+  if (Math.abs(perSide - nearestPlateStep) > 0.000001) {
+    result.style.display = 'none';
+    error.textContent = 'Целевой вес недостижим с доступными блинами (минимальный шаг — 2,5 кг).';
+    error.style.display = 'block';
+    return;
+  }
+
   const plateSizes = [25, 20, 15, 10, 5, 2.5, 1.25];
-  let remaining = perSide;
+  let remaining = nearestPlateStep;
   const plates = [];
   plateSizes.forEach(size => {
-    const count = Math.floor(remaining / size);
-    if (count > 0) { plates.push({ size, count }); remaining -= size * count; remaining = Math.round(remaining * 100) / 100; }
+    const count = Math.floor((remaining + 0.000001) / size);
+    if (count > 0) {
+      plates.push({ size, count });
+      remaining = Math.round((remaining - size * count) * 1000000) / 1000000;
+    }
   });
+  if (remaining > 0.000001) {
+    result.style.display = 'none';
+    error.textContent = 'Не удалось подобрать комбинацию блинов для этого веса.';
+    error.style.display = 'block';
+    return;
+  }
   const visual = document.getElementById('plateVisual');
   let visualHTML = '';
   plates.forEach(p => { for (let i = 0; i < p.count; i++) visualHTML += `<div class="plate ${getPlateClass(p.size)}">${p.size}</div>`; });
@@ -3675,7 +3985,7 @@ function calculatePlates() {
   const list = document.getElementById('plateList');
   list.innerHTML = plates.map(p => `<div class="plate-list-item">${p.size} кг × ${p.count * 2} шт (на обе стороны)</div>`).join('');
   list.innerHTML += `<div class="plate-list-item" style="color:var(--accent-green);">Итого: ${target} кг (гриф ${barbellWeight} + ${totalPlateWeight} кг)</div>`;
-  document.getElementById('plateResult').style.display = 'block';
+  result.style.display = 'block';
 }
 
 function getPlateClass(size) {
@@ -4087,8 +4397,8 @@ function renderCalendarDayDetails(dateKey) {
     <div class="calendar-details-card">
       <div class="calendar-details-title">${escapeHtml(s.dayName || 'Тренировка')}</div>
       <div class="calendar-details-stats">
-        <div class="calendar-detail-row"><span>КПШ</span><strong>${s.totalReps || 0}</strong></div>
-        <div class="calendar-detail-row"><span>Тоннаж</span><strong>${fmt(s.totalTonnage || 0)}</strong></div>
+        <div class="calendar-detail-row"><span>КПШ</span><strong>${escapeHtml(s.totalReps || 0)}</strong></div>
+        <div class="calendar-detail-row"><span>Тоннаж</span><strong>${escapeHtml(fmt(s.totalTonnage || 0))}</strong></div>
         ${(bd.baseTonnage + bd.auxTonnage > 0) ? `
           <div class="calendar-detail-row"><span>🏆 База</span><strong>${fmt(bd.baseTonnage)}</strong></div>
           <div class="calendar-detail-row"><span>🔧 Подсобка</span><strong>${fmt(bd.auxTonnage)}</strong></div>
